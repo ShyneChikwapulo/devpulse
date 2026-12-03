@@ -11,9 +11,11 @@ from typing import Protocol
 from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
 from playwright.sync_api import sync_playwright
 
-CANVAS_PX = 1080
-SCALE = 2
+from devpulse.render.canvas import HEIGHT_PX, SCALE, WIDTH_PX
+
 FONTS_READY_MARKER = 'data-fonts="loaded"'
+LAYOUT_OK_MARKER = 'data-layout="ok"'
+LAYOUT_ERROR = "the card content does not fit the canvas, or its layout check did not run"
 CHROME_TIMEOUT_SECONDS = 60.0
 POLL_SECONDS = 0.2
 _FONTS_READY_JS = "document.documentElement.dataset.fonts === 'loaded'"
@@ -42,10 +44,12 @@ def png_size(path: Path) -> tuple[int, int]:
 
 
 def _check_size(destination: Path) -> None:
-    expected = CANVAS_PX * SCALE
+    expected_width, expected_height = WIDTH_PX * SCALE, HEIGHT_PX * SCALE
     width, height = png_size(destination)
-    if (width, height) != (expected, expected):
-        raise RasterError(f"expected a {expected}x{expected} image but got {width}x{height}")
+    if (width, height) != (expected_width, expected_height):
+        raise RasterError(
+            f"expected a {expected_width}x{expected_height} image but got {width}x{height}"
+        )
 
 
 class PlaywrightRasterizer:
@@ -57,14 +61,16 @@ class PlaywrightRasterizer:
             browser = playwright.chromium.launch()
             try:
                 page = browser.new_page(
-                    viewport={"width": CANVAS_PX, "height": CANVAS_PX},
+                    viewport={"width": WIDTH_PX, "height": HEIGHT_PX},
                     device_scale_factor=SCALE,
                 )
                 page.set_content(html, wait_until="load")
                 try:
                     page.wait_for_function(_FONTS_READY_JS, timeout=5000)
                 except PlaywrightTimeoutError as error:
-                    raise RasterError("the bundled Fira Code font did not load") from error
+                    raise RasterError("the bundled Fira Code fonts did not load") from error
+                if page.evaluate("document.documentElement.dataset.layout") != "ok":
+                    raise RasterError(LAYOUT_ERROR)
                 page.screenshot(path=destination, type="png")
             finally:
                 browser.close()
@@ -185,12 +191,14 @@ class ChromeCliRasterizer:
                 "--no-first-run",
                 "--no-default-browser-check",
                 f"--user-data-dir={Path(work) / 'profile'}",
-                f"--window-size={CANVAS_PX},{CANVAS_PX}",
+                f"--window-size={WIDTH_PX},{HEIGHT_PX}",
                 "--virtual-time-budget=5000",
             ]
             dom = self._runner([*base, "--dump-dom", page.as_uri()], _dom_complete)
             if FONTS_READY_MARKER not in dom:
-                raise RasterError("the bundled Fira Code font did not load")
+                raise RasterError("the bundled Fira Code fonts did not load")
+            if LAYOUT_OK_MARKER not in dom:
+                raise RasterError(LAYOUT_ERROR)
             destination.unlink(missing_ok=True)
             self._runner(
                 [
