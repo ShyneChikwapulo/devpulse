@@ -4,7 +4,10 @@ version = "0.0.0"
 description = "Turns developer activity into reviewed portfolio and LinkedIn content."
 requires-python = ">=3.12"
 dependencies = [
+    "jinja2>=3.1.6",
+    "playwright>=1.65.3",
     "pydantic>=2.14.4",
+    "pygments>=2.21.0",
 ]
 
 [dependency-groups]
@@ -13,6 +16,7 @@ dev = [
     "ruff>=0.6",
     "mypy>=1.11",
     "pre-commit>=4.7.0",
+    "types-pygments>=2.21.0.20261122",
 ]
 
 [build-system]
@@ -32,7 +36,8 @@ select = ["E", "F", "I", "UP", "B", "SIM"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-ra"
+addopts = "-ra -m 'not render'"
+markers = ["render: needs Chromium from playwright install (run with -m render)"]
 
 [tool.mypy]
 strict = true
