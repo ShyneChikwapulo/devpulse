@@ -1,6 +1,6 @@
 # 5. Render post images from HTML and CSS with Playwright
 
-Status: accepted
+Status: accepted, amended by ADR 0008 (rasterizers and code colours)
 
 ## Context
 
