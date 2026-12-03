@@ -1,6 +1,6 @@
 # 7. Publish to the portfolio by pull request in batches
 
-Status: accepted
+Status: accepted, publishing cadence superseded by ADR 0009
 
 ## Context
 
