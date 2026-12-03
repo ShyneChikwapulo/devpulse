@@ -9,7 +9,7 @@ from pathlib import Path
 from devpulse.ingestion.leethub.builder import FileChange, events_from_changes
 from devpulse.ingestion.leethub.local import DirectoryReader
 from devpulse.ingestion.leethub.paths import parse_solution_path
-from devpulse.render.html import render_html
+from devpulse.render.html import render_cards
 from devpulse.render.layout import CodeDoesNotFit
 from devpulse.render.png import RasterError, get_rasterizer
 
@@ -70,20 +70,22 @@ def main(argv: Sequence[str] | None = None) -> int:
     for event in outcome.events:
         stem = f"{event.problem.number:04d}-{event.problem.slug}-{event.submission.language}"
         try:
-            html = render_html(event)
+            cards = render_cards(event)
         except CodeDoesNotFit as error:
             print(f"{event.provenance.path}: {error}", file=sys.stderr)
             status = 1
             continue
         out.mkdir(parents=True, exist_ok=True)
-        (out / f"{stem}.html").write_text(html, encoding="utf-8")
-        try:
-            rasterizer.rasterize(html, out / f"{stem}.png")
-        except (RasterError, FileNotFoundError) as error:
-            print(f"{event.provenance.path}: {error}", file=sys.stderr)
-            status = 1
-            continue
-        print(out / f"{stem}.png")
+        for number, html in enumerate(cards, start=1):
+            name = stem if len(cards) == 1 else f"{stem}-{number}of{len(cards)}"
+            (out / f"{name}.html").write_text(html, encoding="utf-8")
+            try:
+                rasterizer.rasterize(html, out / f"{name}.png")
+            except (RasterError, FileNotFoundError) as error:
+                print(f"{event.provenance.path}: {error}", file=sys.stderr)
+                status = 1
+                break
+            print(out / f"{name}.png")
     return status
 
 

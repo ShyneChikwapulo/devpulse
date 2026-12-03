@@ -8,8 +8,9 @@ from jinja2 import Environment, FileSystemLoader, StrictUndefined
 from devpulse.core.events import SolutionEvent
 from devpulse.render.canvas import HEIGHT_PX, WIDTH_PX
 from devpulse.render.highlight import highlight
-from devpulse.render.layout import compute_layout
+from devpulse.render.layout import CodeDoesNotFit
 from devpulse.render.ligatures import break_ligatures
+from devpulse.render.pages import plan_pages
 from devpulse.render.theme import REFERENCE, Theme
 
 _PACKAGE = Path(__file__).parent
@@ -64,36 +65,58 @@ def title_font_px(title: str) -> int:
     return 34
 
 
-def render_html(
+def render_cards(
     event: SolutionEvent, *, theme: Theme = REFERENCE, branding: Branding | None = None
-) -> str:
-    """Render the post card as one self-contained HTML document.
+) -> tuple[str, ...]:
+    """Render a solution as one or more self-contained HTML cards.
 
-    The code shown is the event's normalised code, character for character. Everything that
-    comes from the event is escaped by the template. Raises CodeDoesNotFit if the code is too
-    large for the card. The card also measures itself in the browser and reports through
-    data attributes whether its fonts loaded and whether its content fits the canvas.
+    Together the cards show the event's normalised code, line for line and character for
+    character, at one font size. Everything that comes from the event is escaped by the
+    template. Raises CodeDoesNotFit if the code cannot be shown at a readable size. Each card
+    also measures itself in the browser and reports through data attributes whether its fonts
+    loaded and whether its content fits the canvas.
     """
     branding = branding or Branding()
     code = event.submission.code
-    layout = compute_layout(code.split("\n"))
+    plan = plan_pages(code.split("\n"))
+    lines = break_ligatures(highlight(code, event.submission.language))
     difficulty = event.problem.difficulty
     template = _ENVIRONMENT.get_template("post.html.j2")
-    return template.render(
-        title=event.problem.title,
-        title_px=title_font_px(event.problem.title),
-        number=event.problem.number,
-        difficulty=difficulty.value if difficulty else None,
-        difficulty_color=theme.difficulty_colors[difficulty.value] if difficulty else None,
-        language_label=LANGUAGE_LABELS.get(
-            event.submission.language, event.submission.language.title()
-        ),
-        lines=break_ligatures(highlight(code, event.submission.language)),
-        layout=layout,
-        theme=theme,
-        handle=branding.handle,
-        canvas_width=WIDTH_PX,
-        canvas_height=HEIGHT_PX,
-        font_regular_uri=_font_uri("FiraCode-Regular.woff2"),
-        font_bold_uri=_font_uri("FiraCode-Bold.woff2"),
-    )
+    total = len(plan.pages)
+    cards: list[str] = []
+    start = 0
+    for number, page in enumerate(plan.pages, start=1):
+        end = start + len(page)
+        cards.append(
+            template.render(
+                title=event.problem.title,
+                title_px=title_font_px(event.problem.title),
+                number=event.problem.number,
+                difficulty=difficulty.value if difficulty else None,
+                difficulty_color=theme.difficulty_colors[difficulty.value] if difficulty else None,
+                language_label=LANGUAGE_LABELS.get(
+                    event.submission.language, event.submission.language.title()
+                ),
+                page_label=f"{number}/{total}" if total > 1 else "",
+                lines=lines[start:end],
+                layout=plan.layout,
+                theme=theme,
+                handle=branding.handle,
+                canvas_width=WIDTH_PX,
+                canvas_height=HEIGHT_PX,
+                font_regular_uri=_font_uri("FiraCode-Regular.woff2"),
+                font_bold_uri=_font_uri("FiraCode-Bold.woff2"),
+            )
+        )
+        start = end
+    return tuple(cards)
+
+
+def render_html(
+    event: SolutionEvent, *, theme: Theme = REFERENCE, branding: Branding | None = None
+) -> str:
+    """Render a solution that fits one card. Use render_cards when it may need several."""
+    cards = render_cards(event, theme=theme, branding=branding)
+    if len(cards) != 1:
+        raise CodeDoesNotFit(f"this solution needs {len(cards)} cards; use render_cards")
+    return cards[0]
