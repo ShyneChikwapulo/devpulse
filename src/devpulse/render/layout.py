@@ -2,11 +2,11 @@ import math
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-CHAR_WIDTH_EM = 0.6
+CHAR_WIDTH_EM = 1200 / 1950
 LINE_HEIGHT_EM = 1.5
 TAB_SIZE = 4
 CODE_WIDTH_PX = 800
-CODE_HEIGHT_PX = 560
+CODE_HEIGHT_PX = 800
 MAX_FONT_PX = 30.0
 MIN_FONT_PX = 16.0
 
