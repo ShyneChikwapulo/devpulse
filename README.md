@@ -44,7 +44,8 @@ Requirements: Python 3.12, uv and git.
     uv run playwright install chromium
     uv run python -m devpulse.render.cli path/to/leetcode-solutions 0001-two-sum
 
-Cards are written to out/, which git ignores. The browser test is opt-in:
+Cards are written to out/, which git ignores. Long solutions are split into numbered cards
+(for example name-1of2.png). The browser test is opt-in:
 uv run pytest -m render. On machines where Playwright cannot run, such as Intel Macs on
 macOS 12, set DEVPULSE_RASTERIZER=chrome to use an installed Google Chrome instead
 (see ADR 0008).
@@ -66,7 +67,7 @@ Decisions are recorded in docs/adr.
 
 - [x] Project scaffold, CI and pre-commit hooks
 - [x] Normalised event model and LeetHub parser
-- [ ] Image rendering and design system (first card renderer merged, layout in progress)
+- [ ] Image rendering and design system (cards, pages and layout checks done; icons, motifs and difficulty themes pending)
 - [ ] AI analysis behind a provider interface
 - [ ] Service, database and signed webhook ingestion
 - [ ] Portfolio publishing and approval flow
