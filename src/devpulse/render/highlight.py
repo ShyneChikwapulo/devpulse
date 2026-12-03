@@ -40,6 +40,7 @@ class HighlightError(ValueError):
 class Token:
     kind: str
     text: str
+    ligatures: bool = True
 
 
 _KIND_BY_PARENT: tuple[tuple[_TokenType, str], ...] = (
