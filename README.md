@@ -39,6 +39,16 @@ Requirements: Python 3.12, uv and git.
     uv run pre-commit install --hook-type pre-commit --hook-type commit-msg
     uv run ruff check . && uv run ruff format --check . && uv run mypy && uv run pytest
 
+## Rendering a card locally
+
+    uv run playwright install chromium
+    uv run python -m devpulse.render.cli path/to/leetcode-solutions 0001-two-sum
+
+Cards are written to out/, which git ignores. The browser test is opt-in:
+uv run pytest -m render. On machines where Playwright cannot run, such as Intel Macs on
+macOS 12, set DEVPULSE_RASTERIZER=chrome to use an installed Google Chrome instead
+(see ADR 0008).
+
 ## Git workflow
 
 - Branch from main as type/name, where type is feat, fix, tune, docs or build.
@@ -55,8 +65,8 @@ Decisions are recorded in docs/adr.
 ## Roadmap
 
 - [x] Project scaffold, CI and pre-commit hooks
-- [ ] Normalised event model and LeetHub parser
-- [ ] Image rendering and design system
+- [x] Normalised event model and LeetHub parser
+- [ ] Image rendering and design system (first card renderer merged, layout in progress)
 - [ ] AI analysis behind a provider interface
 - [ ] Service, database and signed webhook ingestion
 - [ ] Portfolio publishing and approval flow
