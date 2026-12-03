@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>{{ title }}</title>
+<style>
+@font-face {
+  font-family: "Fira Code";
+  src: url("{{ font_uri }}") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 1080px; height: 1080px; overflow: hidden; }
+body {
+  display: flex;
+  flex-direction: column;
+  font-family: "Fira Code", monospace;
+  color: {{ theme.ink }};
+  background-color: {{ theme.background }};
+  background-image:
+    linear-gradient({{ theme.grid_line }} 2px, transparent 2px),
+    linear-gradient(90deg, {{ theme.grid_line }} 2px, transparent 2px);
+  background-size: 54px 54px;
+}
+header { padding: 56px 90px 0; }
+.eyebrow { font-size: 22px; opacity: 0.75; }
+h1 { margin-top: 8px; font-size: 44px; line-height: 1.15; font-weight: 400; }
+.chips { display: flex; gap: 12px; margin-top: 18px; }
+.chip {
+  padding: 6px 16px;
+  border-radius: 999px;
+  font-size: 20px;
+  background: {{ theme.ink }};
+  color: {{ theme.background }};
+}
+{% if difficulty %}.chip.difficulty { background: {{ difficulty_color }}; color: {{ theme.ink }}; }
+{% endif %}
+main { flex: 1; display: flex; align-items: center; justify-content: center; padding: 0 90px; }
+.panel {
+  width: 900px;
+  padding: 36px 44px 44px;
+  border: 2px solid {{ theme.panel_outline }};
+  border-radius: 22px;
+  background: {{ theme.panel }};
+  box-shadow: 0 16px 0 rgba(0, 0, 0, 0.10);
+}
+.dots { display: flex; gap: 16px; margin-bottom: 28px; }
+.dots span { width: 22px; height: 22px; border-radius: 50%; }
+.dots span:nth-child(1) { background: #ff5f57; }
+.dots span:nth-child(2) { background: #febc2e; }
+.dots span:nth-child(3) { background: #28c840; }
+.code {
+  font-size: {{ layout.font_px }}px;
+  line-height: {{ layout.line_height_px }}px;
+  tab-size: 4;
+  font-variant-ligatures: normal;
+  font-feature-settings: "calt" 1, "liga" 1;
+  color: {{ theme.code_colors["plain"] }};
+}
+.line { white-space: pre; min-height: {{ layout.line_height_px }}px; }
+{% for kind, color in theme.code_colors.items() %}.k-{{ kind }} { color: {{ color }}; }
+{% endfor %}
+footer { padding: 0 90px 48px; font-size: 22px; }
+</style>
+</head>
+<body>
+<header>
+<div class="eyebrow">LeetCode #{{ number }}</div>
+<h1>{{ title }}</h1>
+<div class="chips">{% if difficulty %}<span class="chip difficulty">{{ difficulty }}</span>{% endif %}<span class="chip">{{ language_label }}</span></div>
+</header>
+<main>
+<div class="panel">
+<div class="dots"><span></span><span></span><span></span></div>
+<div class="code">
+{%- for line in lines -%}
+<div class="line">{%- for token in line -%}<span class="k-{{ token.kind }}">{{ token.text }}</span>{%- endfor -%}</div>
+{%- endfor -%}
+</div>
+</div>
+</main>
+<footer>github.com/{{ handle }}</footer>
+<script>
+document.fonts.load('20px "Fira Code"').then(function (faces) {
+  document.documentElement.setAttribute('data-fonts', faces.length > 0 ? 'loaded' : 'missing');
+});
+</script>
+</body>
+</html>
