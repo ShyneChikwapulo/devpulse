@@ -3,7 +3,9 @@ name = "devpulse"
 version = "0.0.0"
 description = "Turns developer activity into reviewed portfolio and LinkedIn content."
 requires-python = ">=3.12"
-dependencies = []
+dependencies = [
+    "pydantic>=2.14.4",
+]
 
 [dependency-groups]
 dev = [
