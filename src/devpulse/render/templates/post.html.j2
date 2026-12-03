@@ -6,12 +6,18 @@
 <style>
 @font-face {
   font-family: "Fira Code";
-  src: url("{{ font_uri }}") format("woff2");
+  src: url("{{ font_regular_uri }}") format("woff2");
   font-weight: 400;
   font-style: normal;
 }
+@font-face {
+  font-family: "Fira Code";
+  src: url("{{ font_bold_uri }}") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+}
 * { box-sizing: border-box; margin: 0; padding: 0; }
-html, body { width: 1080px; height: 1080px; overflow: hidden; }
+html, body { width: {{ canvas_width }}px; height: {{ canvas_height }}px; overflow: hidden; }
 body {
   display: flex;
   flex-direction: column;
@@ -23,10 +29,25 @@ body {
     linear-gradient(90deg, {{ theme.grid_line }} 2px, transparent 2px);
   background-size: 54px 54px;
 }
-header { padding: 56px 90px 0; }
-.eyebrow { font-size: 22px; opacity: 0.75; }
-h1 { margin-top: 8px; font-size: 44px; line-height: 1.15; font-weight: 400; }
-.chips { display: flex; gap: 12px; margin-top: 18px; }
+header { padding: 48px 90px 0; }
+.plate {
+  width: max-content;
+  max-width: 900px;
+  padding: 20px 28px;
+  background: {{ theme.background }};
+  border: 2px solid {{ theme.ink }};
+  border-radius: 18px;
+  box-shadow: 0 10px 0 rgba(0, 0, 0, 0.10);
+}
+.eyebrow { font-size: 22px; line-height: 1.2; opacity: 0.75; }
+h1 {
+  margin-top: 8px;
+  font-size: {{ title_px }}px;
+  line-height: 1.15;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.chips { display: flex; gap: 12px; margin-top: 14px; }
 .chip {
   padding: 6px 16px;
   border-radius: 999px;
@@ -61,29 +82,46 @@ main { flex: 1; display: flex; align-items: center; justify-content: center; pad
 .line { white-space: pre; min-height: {{ layout.line_height_px }}px; }
 {% for kind, color in theme.code_colors.items() %}.k-{{ kind }} { color: {{ color }}; }
 {% endfor %}
-footer { padding: 0 90px 48px; font-size: 22px; }
+.nolig { font-variant-ligatures: none; font-feature-settings: "calt" 0, "liga" 0; }
+footer { padding: 12px 90px 48px; font-size: 22px; line-height: 1.2; }
 </style>
 </head>
 <body>
 <header>
+<div class="plate">
 <div class="eyebrow">LeetCode #{{ number }}</div>
 <h1>{{ title }}</h1>
 <div class="chips">{% if difficulty %}<span class="chip difficulty">{{ difficulty }}</span>{% endif %}<span class="chip">{{ language_label }}</span></div>
+</div>
 </header>
 <main>
 <div class="panel">
 <div class="dots"><span></span><span></span><span></span></div>
 <div class="code">
 {%- for line in lines -%}
-<div class="line">{%- for token in line -%}<span class="k-{{ token.kind }}">{{ token.text }}</span>{%- endfor -%}</div>
+<div class="line">{%- for token in line -%}<span class="k-{{ token.kind }}{% if not token.ligatures %} nolig{% endif %}">{{ token.text }}</span>{%- endfor -%}</div>
 {%- endfor -%}
 </div>
 </div>
 </main>
 <footer>github.com/{{ handle }}</footer>
 <script>
-document.fonts.load('20px "Fira Code"').then(function (faces) {
-  document.documentElement.setAttribute('data-fonts', faces.length > 0 ? 'loaded' : 'missing');
+Promise.all([
+  document.fonts.load('400 20px "Fira Code"'),
+  document.fonts.load('700 20px "Fira Code"')
+]).then(function (results) {
+  var root = document.documentElement;
+  var loaded = results.every(function (faces) { return faces.length > 0; });
+  root.setAttribute('data-fonts', loaded ? 'loaded' : 'missing');
+  var header = document.querySelector('header').getBoundingClientRect();
+  var footer = document.querySelector('footer').getBoundingClientRect();
+  var panel = document.querySelector('.panel').getBoundingClientRect();
+  var code = document.querySelector('.code');
+  var fits = panel.top >= header.bottom
+    && panel.bottom <= footer.top
+    && code.scrollWidth <= code.clientWidth + 1
+    && document.body.scrollHeight <= {{ canvas_height }};
+  root.setAttribute('data-layout', fits ? 'ok' : 'overflow');
 });
 </script>
 </body>
