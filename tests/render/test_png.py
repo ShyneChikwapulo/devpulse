@@ -7,10 +7,9 @@ from pathlib import Path
 import pytest
 
 from devpulse.core.events import SolutionEvent
+from devpulse.render.canvas import HEIGHT_PX, SCALE, WIDTH_PX
 from devpulse.render.html import render_html
 from devpulse.render.png import (
-    CANVAS_PX,
-    SCALE,
     ChromeCliRasterizer,
     FileReady,
     PlaywrightRasterizer,
@@ -22,8 +21,10 @@ from devpulse.render.png import (
     run_until_ready,
 )
 
-EXPECTED_PX = CANVAS_PX * SCALE
-FONTS_LOADED_DOM = '<html lang="en" data-fonts="loaded"></html>'
+EXPECTED_SIZE = (WIDTH_PX * SCALE, HEIGHT_PX * SCALE)
+READY_DOM = '<html lang="en" data-fonts="loaded" data-layout="ok"></html>'
+OVERFLOW_DOM = '<html lang="en" data-fonts="loaded" data-layout="overflow"></html>'
+UNCHECKED_DOM = '<html lang="en" data-fonts="loaded"></html>'
 
 
 def fake_png(width: int, height: int) -> bytes:
@@ -33,7 +34,7 @@ def fake_png(width: int, height: int) -> bytes:
 
 
 class FakeChrome:
-    def __init__(self, dom: str = FONTS_LOADED_DOM, size: int = EXPECTED_PX) -> None:
+    def __init__(self, dom: str = READY_DOM, size: tuple[int, int] = EXPECTED_SIZE) -> None:
         self.dom = dom
         self.size = size
         self.commands: list[list[str]] = []
@@ -45,7 +46,7 @@ class FakeChrome:
             if argument.startswith("--screenshot="):
                 target = Path(argument.removeprefix("--screenshot="))
                 self.target_existed = target.exists()
-                target.write_bytes(fake_png(self.size, self.size))
+                target.write_bytes(fake_png(*self.size))
         return self.dom
 
 
@@ -62,7 +63,7 @@ def test_png_size_rejects_files_that_are_not_pngs(tmp_path: Path) -> None:
         png_size(path)
 
 
-def test_chrome_checks_the_font_before_taking_the_screenshot(tmp_path: Path) -> None:
+def test_chrome_checks_the_page_before_taking_the_screenshot(tmp_path: Path) -> None:
     fake = FakeChrome()
     destination = tmp_path / "nested" / "card.png"
     ChromeCliRasterizer(Path("/fake/chrome"), fake).rasterize("<html></html>", destination)
@@ -71,6 +72,7 @@ def test_chrome_checks_the_font_before_taking_the_screenshot(tmp_path: Path) -> 
     assert "--dump-dom" in dump
     assert "--headless=new" in dump
     assert "--headless=new" in screenshot
+    assert f"--window-size={WIDTH_PX},{HEIGHT_PX}" in screenshot
     assert f"--force-device-scale-factor={SCALE}" in screenshot
     assert any(argument.startswith("--screenshot=") for argument in screenshot)
     assert destination.is_file()
@@ -93,9 +95,20 @@ def test_a_missing_font_stops_before_any_screenshot(tmp_path: Path) -> None:
     assert not destination.exists()
 
 
+@pytest.mark.parametrize("dom", [OVERFLOW_DOM, UNCHECKED_DOM])
+def test_content_that_does_not_fit_stops_before_any_screenshot(dom: str, tmp_path: Path) -> None:
+    fake = FakeChrome(dom=dom)
+    destination = tmp_path / "card.png"
+    with pytest.raises(RasterError, match="fit"):
+        ChromeCliRasterizer(Path("/fake/chrome"), fake).rasterize("<html></html>", destination)
+    assert len(fake.commands) == 1
+    assert not destination.exists()
+
+
 def test_a_screenshot_of_the_wrong_size_is_rejected(tmp_path: Path) -> None:
-    fake = FakeChrome(size=CANVAS_PX)
-    with pytest.raises(RasterError, match=str(EXPECTED_PX)):
+    fake = FakeChrome(size=(WIDTH_PX, HEIGHT_PX))
+    expected = f"{EXPECTED_SIZE[0]}x{EXPECTED_SIZE[1]}"
+    with pytest.raises(RasterError, match=expected):
         ChromeCliRasterizer(Path("/fake/chrome"), fake).rasterize(
             "<html></html>", tmp_path / "card.png"
         )
@@ -176,4 +189,4 @@ def test_the_card_renders_to_a_png_at_twice_the_canvas(
     rasterizer = get_rasterizer(os.environ.get("DEVPULSE_RASTERIZER", "playwright"))
     destination = tmp_path / "card.png"
     rasterizer.rasterize(render_html(make_event()), destination)
-    assert png_size(destination) == (EXPECTED_PX, EXPECTED_PX)
+    assert png_size(destination) == EXPECTED_SIZE

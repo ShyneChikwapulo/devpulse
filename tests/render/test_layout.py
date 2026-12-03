@@ -1,6 +1,7 @@
 import pytest
 
 from devpulse.render.layout import (
+    CHAR_WIDTH_EM,
     CODE_HEIGHT_PX,
     CODE_WIDTH_PX,
     LINE_HEIGHT_EM,
@@ -35,7 +36,7 @@ def test_tabs_count_as_four_columns() -> None:
 )
 def test_the_code_never_overflows_the_panel(lines: list[str]) -> None:
     layout = compute_layout(lines)
-    assert layout.font_px * 0.6 * layout.columns <= CODE_WIDTH_PX
+    assert layout.font_px * CHAR_WIDTH_EM * layout.columns <= CODE_WIDTH_PX
     assert layout.rows * layout.font_px * LINE_HEIGHT_EM <= CODE_HEIGHT_PX
 
 

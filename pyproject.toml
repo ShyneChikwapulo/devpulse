@@ -17,6 +17,8 @@ dev = [
     "mypy>=1.11",
     "pre-commit>=4.7.0",
     "types-pygments>=2.21.0.20261122",
+    "fonttools>=4.69.1",
+    "brotli>=1.2.1",
 ]
 
 [build-system]
@@ -42,3 +44,7 @@ markers = ["render: needs Chromium from playwright install (run with -m render)"
 [tool.mypy]
 strict = true
 files = ["src", "tests"]
+
+[[tool.mypy.overrides]]
+module = ["fontTools.*"]
+ignore_missing_imports = true
