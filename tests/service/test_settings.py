@@ -59,3 +59,13 @@ def test_a_local_env_file_is_read_and_unrelated_entries_are_ignored(tmp_path: Pa
         f"DEVPULSE_GITHUB_WEBHOOK_SECRET={SECRET}\nSOMETHING_ELSE=1\n", encoding="utf-8"
     )
     assert Settings().github_webhook_secret.get_secret_value() == SECRET
+
+
+def test_the_database_url_is_optional_and_hidden(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("DEVPULSE_GITHUB_WEBHOOK_SECRET", SECRET)
+    assert Settings().database_url is None
+    monkeypatch.setenv("DEVPULSE_DATABASE_URL", "postgresql+psycopg://devpulse@db-host/devpulse")
+    settings = Settings()
+    assert settings.database_url is not None
+    assert "db-host" not in repr(settings)
+    assert settings.owner_id == "local"
