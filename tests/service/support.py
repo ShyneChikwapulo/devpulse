@@ -6,7 +6,7 @@ import httpx
 from fastapi.testclient import TestClient
 
 from devpulse.ingestion.github.signature import sign
-from devpulse.service.app import Delivery
+from devpulse.service.app import Delivery, Receipt
 
 SECRET = "test-secret-with-enough-length"
 
@@ -15,13 +15,19 @@ class RecordingSink:
     def __init__(self) -> None:
         self.deliveries: list[Delivery] = []
 
-    def accept(self, delivery: Delivery) -> None:
+    def accept(self, delivery: Delivery) -> Receipt:
         self.deliveries.append(delivery)
+        return Receipt.STORED
 
 
 class FailingSink:
-    def accept(self, delivery: Delivery) -> None:
+    def accept(self, delivery: Delivery) -> Receipt:
         raise RuntimeError("database down")
+
+
+class DuplicateSink:
+    def accept(self, delivery: Delivery) -> Receipt:
+        return Receipt.DUPLICATE
 
 
 def encode(payload: Mapping[str, Any]) -> bytes:
