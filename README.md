@@ -60,6 +60,24 @@ Set DEVPULSE_GITHUB_WEBHOOK_SECRET in .env to a random string of at least 16 cha
 exposes GET /health and POST /webhooks/github. Deliveries are verified, filtered and handed to
 a sink, which currently only logs them. The .env file is git-ignored.
 
+## Database
+
+Local development and tests use Postgres in a container that listens on 127.0.0.1:5433 only:
+
+    docker compose up -d --wait db
+    export DEVPULSE_DATABASE_URL=postgresql+psycopg://devpulse@127.0.0.1:5433/devpulse
+    uv run python -m devpulse.db.migrate
+
+The database tests are skipped unless DEVPULSE_TEST_DATABASE_URL names a database ending in
+_test. They reset that database, so never point it at real data:
+
+    export DEVPULSE_TEST_DATABASE_URL=postgresql+psycopg://devpulse@127.0.0.1:5433/devpulse_test
+    uv run pytest -rs
+
+The local container uses trust authentication and is not reachable from other machines. A real
+deployment sets DEVPULSE_DATABASE_URL, with a password, through the host's secret store. Without
+DEVPULSE_DATABASE_URL the service only logs deliveries.
+
 ## Git workflow
 
 - Branch from main as type/name, where type is feat, fix, tune, docs or build.
@@ -79,7 +97,7 @@ Decisions are recorded in docs/adr.
 - [x] Normalised event model and LeetHub parser
 - [ ] Image rendering and design system (cards, pages and layout checks done; icons, motifs and difficulty themes pending)
 - [ ] AI analysis behind a provider interface
-- [ ] Service, database and signed webhook ingestion (webhook endpoint done, database next)
+- [ ] Service, database and signed webhook ingestion (webhook endpoint and delivery storage done, job pipeline next)
 - [ ] Portfolio publishing and approval flow
 - [ ] LinkedIn publishing
 - [ ] Publishing policies and hardening

@@ -15,6 +15,8 @@ class Settings(BaseSettings):
     github_webhook_secret: SecretStr = Field(default=SecretStr(""), validate_default=True)
     github_repository: str | None = Field(default=None, pattern=r"^[\w.-]+/[\w.-]+$")
     max_body_bytes: int = Field(default=10_000_000, ge=1)
+    database_url: SecretStr | None = None
+    owner_id: str = Field(default="local", min_length=1)
 
     @field_validator("github_webhook_secret")
     @classmethod

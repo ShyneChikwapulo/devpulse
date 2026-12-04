@@ -16,7 +16,14 @@ from tests.ingestion.github.payloads import (
     commit,
     push,
 )
-from tests.service.support import SECRET, FailingSink, RecordingSink, deliver, encode
+from tests.service.support import (
+    SECRET,
+    DuplicateSink,
+    FailingSink,
+    RecordingSink,
+    deliver,
+    encode,
+)
 
 MakeClient = Callable[..., TestClient]
 STAMP = "2026-10-17T19:30:26+02:00"
@@ -173,3 +180,9 @@ def test_the_default_sink_logs_the_delivery(caplog: pytest.LogCaptureFixture) ->
     caplog.set_level(logging.INFO, logger="devpulse.webhook")
     LoggingSink().accept(Delivery("delivery-9", "push", solution_push()))
     assert "delivery-9" in caplog.text
+
+
+def test_a_redelivered_delivery_is_acknowledged_as_a_duplicate(make_client: MakeClient) -> None:
+    response = deliver(make_client(sink_override=DuplicateSink()), encode(solution_push()))
+    assert response.status_code == 202
+    assert response.json() == {"status": "duplicate", "delivery": "delivery-1"}

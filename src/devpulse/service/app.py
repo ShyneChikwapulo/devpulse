@@ -1,6 +1,7 @@
 import json
 import logging
 from dataclasses import dataclass
+from enum import StrEnum
 from typing import Any, Protocol
 
 from fastapi import FastAPI, Request
@@ -24,15 +25,24 @@ class Delivery:
     payload: dict[str, Any]
 
 
+class Receipt(StrEnum):
+    STORED = "stored"
+    DUPLICATE = "duplicate"
+
+
 class EventSink(Protocol):
-    def accept(self, delivery: Delivery) -> None:
-        """Take responsibility for a delivery. Raise if it cannot be stored."""
+    def accept(self, delivery: Delivery) -> Receipt:
+        """Take responsibility for a delivery. Raise if it cannot be stored.
+
+        A delivery that was accepted before returns DUPLICATE.
+        """
         ...
 
 
 class LoggingSink:
-    def accept(self, delivery: Delivery) -> None:
+    def accept(self, delivery: Delivery) -> Receipt:
         logger.info("accepted %s delivery %s", delivery.event, delivery.delivery_id)
+        return Receipt.STORED
 
 
 def _reply(status_code: int, status: str, **extra: str) -> JSONResponse:
@@ -43,6 +53,7 @@ def create_app(settings: Settings, sink: EventSink | None = None) -> FastAPI:
     sink = sink or LoggingSink()
     secret = settings.github_webhook_secret.get_secret_value().encode()
     app = FastAPI(title="DevPulse", version=__version__)
+    app.state.sink = sink
 
     @app.get("/health")
     def health() -> dict[str, str]:
@@ -86,10 +97,11 @@ def create_app(settings: Settings, sink: EventSink | None = None) -> FastAPI:
         if not summary.changes:
             return _reply(202, "ignored", reason="no_file_changes", delivery=delivery_id)
         try:
-            await run_in_threadpool(sink.accept, Delivery(delivery_id, event, payload))
+            receipt = await run_in_threadpool(sink.accept, Delivery(delivery_id, event, payload))
         except Exception:
             logger.exception("could not accept delivery %s", delivery_id)
             return _reply(503, "unavailable", delivery=delivery_id)
-        return _reply(202, "accepted", delivery=delivery_id)
+        status = "accepted" if receipt is Receipt.STORED else "duplicate"
+        return _reply(202, status, delivery=delivery_id)
 
     return app
