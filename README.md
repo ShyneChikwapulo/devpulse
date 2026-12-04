@@ -50,6 +50,16 @@ uv run pytest -m render. On machines where Playwright cannot run, such as Intel 
 macOS 12, set DEVPULSE_RASTERIZER=chrome to use an installed Google Chrome instead
 (see ADR 0008).
 
+## Running the service locally
+
+    cp .env.example .env
+    uv run uvicorn devpulse.service.main:application --factory --reload
+
+Set DEVPULSE_GITHUB_WEBHOOK_SECRET in .env to a random string of at least 16 characters
+(openssl rand -hex 24 makes one). GitHub's webhook must use the same secret. The service
+exposes GET /health and POST /webhooks/github. Deliveries are verified, filtered and handed to
+a sink, which currently only logs them. The .env file is git-ignored.
+
 ## Git workflow
 
 - Branch from main as type/name, where type is feat, fix, tune, docs or build.
@@ -69,7 +79,7 @@ Decisions are recorded in docs/adr.
 - [x] Normalised event model and LeetHub parser
 - [ ] Image rendering and design system (cards, pages and layout checks done; icons, motifs and difficulty themes pending)
 - [ ] AI analysis behind a provider interface
-- [ ] Service, database and signed webhook ingestion
+- [ ] Service, database and signed webhook ingestion (webhook endpoint done, database next)
 - [ ] Portfolio publishing and approval flow
 - [ ] LinkedIn publishing
 - [ ] Publishing policies and hardening
