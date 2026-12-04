@@ -38,5 +38,5 @@ def engine(database_url: str) -> Iterator[Engine]:
 @pytest.fixture
 def sessions(engine: Engine) -> sessionmaker[Session]:
     with engine.begin() as connection:
-        connection.execute(text("TRUNCATE webhook_deliveries"))
+        connection.execute(text("TRUNCATE webhook_deliveries, jobs"))
     return session_factory(engine)

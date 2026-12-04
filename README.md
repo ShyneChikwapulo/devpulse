@@ -97,7 +97,7 @@ Decisions are recorded in docs/adr.
 - [x] Normalised event model and LeetHub parser
 - [ ] Image rendering and design system (cards, pages and layout checks done; icons, motifs and difficulty themes pending)
 - [ ] AI analysis behind a provider interface
-- [ ] Service, database and signed webhook ingestion (webhook endpoint and delivery storage done, job pipeline next)
+- [ ] Service, database and signed webhook ingestion (webhook, delivery storage and the job queue done; the worker and posts are next)
 - [ ] Portfolio publishing and approval flow
 - [ ] LinkedIn publishing
 - [ ] Publishing policies and hardening
