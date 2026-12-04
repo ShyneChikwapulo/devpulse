@@ -30,3 +30,42 @@ def test_the_migration_can_be_reversed_and_applied_again(engine: Engine, databas
     finally:
         upgrade(database_url)
     assert TABLE in inspect(engine).get_table_names()
+
+
+def test_the_jobs_migration_creates_the_queue_table(engine: Engine) -> None:
+    inspector = inspect(engine)
+    columns = {column["name"]: column for column in inspector.get_columns("jobs")}
+    assert set(columns) == {
+        "id",
+        "owner_id",
+        "kind",
+        "payload",
+        "dedupe_key",
+        "status",
+        "attempts",
+        "max_attempts",
+        "run_after",
+        "locked_at",
+        "locked_by",
+        "last_error",
+        "created_at",
+        "updated_at",
+        "finished_at",
+    }
+    assert columns["dedupe_key"]["nullable"]
+    assert not columns["kind"]["nullable"]
+    assert inspector.get_pk_constraint("jobs")["constrained_columns"] == ["id"]
+    uniques = [unique["column_names"] for unique in inspector.get_unique_constraints("jobs")]
+    assert ["kind", "dedupe_key"] in uniques
+    assert "ix_jobs_ready" in {index["name"] for index in inspector.get_indexes("jobs")}
+
+
+def test_the_jobs_migration_can_be_reversed_on_its_own(engine: Engine, database_url: str) -> None:
+    downgrade(database_url, "0001")
+    try:
+        names = inspect(engine).get_table_names()
+        assert "jobs" not in names
+        assert TABLE in names
+    finally:
+        upgrade(database_url)
+    assert "jobs" in inspect(engine).get_table_names()
