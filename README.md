@@ -78,6 +78,18 @@ The local container uses trust authentication and is not reachable from other ma
 deployment sets DEVPULSE_DATABASE_URL, with a password, through the host's secret store. Without
 DEVPULSE_DATABASE_URL the service only logs deliveries.
 
+## Running the worker
+
+The worker turns stored webhook deliveries into posts. It needs only the database:
+
+    export DEVPULSE_DATABASE_URL=postgresql+psycopg://devpulse@127.0.0.1:5433/devpulse
+    uv run python -m devpulse.jobs.run --once
+    uv run python -m devpulse.jobs.run
+
+The first command processes every due job and exits with status 1 if a job died. The second keeps
+polling until it receives SIGINT or SIGTERM. Files are read from GitHub at the pushed commit.
+Without DEVPULSE_GITHUB_TOKEN, a read-only token, GitHub allows about 60 requests an hour.
+
 ## Git workflow
 
 - Branch from main as type/name, where type is feat, fix, tune, docs or build.
@@ -97,7 +109,7 @@ Decisions are recorded in docs/adr.
 - [x] Normalised event model and LeetHub parser
 - [ ] Image rendering and design system (cards, pages and layout checks done; icons, motifs and difficulty themes pending)
 - [ ] AI analysis behind a provider interface
-- [ ] Service, database and signed webhook ingestion (webhook, delivery storage and the job queue done; the worker and posts are next)
+- [ ] Service, database and signed webhook ingestion (webhook, storage, job queue, posts and the delivery worker done)
 - [ ] Portfolio publishing and approval flow
 - [ ] LinkedIn publishing
 - [ ] Publishing policies and hardening

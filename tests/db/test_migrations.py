@@ -69,3 +69,35 @@ def test_the_jobs_migration_can_be_reversed_on_its_own(engine: Engine, database_
     finally:
         upgrade(database_url)
     assert "jobs" in inspect(engine).get_table_names()
+
+
+def test_the_posts_migration_creates_the_posts_table(engine: Engine) -> None:
+    inspector = inspect(engine)
+    columns = {column["name"]: column for column in inspector.get_columns("posts")}
+    assert set(columns) == {
+        "id",
+        "owner_id",
+        "problem_key",
+        "status",
+        "content_hash",
+        "revision",
+        "source_occurred_at",
+        "event",
+        "created_at",
+        "updated_at",
+    }
+    assert not any(column["nullable"] for column in columns.values())
+    uniques = [unique["column_names"] for unique in inspector.get_unique_constraints("posts")]
+    assert ["owner_id", "problem_key"] in uniques
+    assert "ix_posts_owner_status" in {index["name"] for index in inspector.get_indexes("posts")}
+
+
+def test_the_posts_migration_can_be_reversed_on_its_own(engine: Engine, database_url: str) -> None:
+    downgrade(database_url, "0002")
+    try:
+        names = inspect(engine).get_table_names()
+        assert "posts" not in names
+        assert "jobs" in names
+    finally:
+        upgrade(database_url)
+    assert "posts" in inspect(engine).get_table_names()
