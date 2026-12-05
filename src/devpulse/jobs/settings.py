@@ -1,0 +1,28 @@
+from pydantic import Field, SecretStr, field_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+URL_VARIABLE = "DEVPULSE_DATABASE_URL"
+
+
+class WorkerSettings(BaseSettings):
+    """Worker configuration, read from DEVPULSE_ variables and a local .env file."""
+
+    model_config = SettingsConfigDict(
+        env_prefix="DEVPULSE_", env_file=".env", extra="ignore", frozen=True
+    )
+
+    database_url: SecretStr = Field(default=SecretStr(""), validate_default=True)
+    github_token: SecretStr | None = None
+    github_repository: str | None = Field(default=None, pattern=r"^[\w.-]+/[\w.-]+$")
+
+    @field_validator("database_url")
+    @classmethod
+    def require_a_url(cls, value: SecretStr) -> SecretStr:
+        if not value.get_secret_value():
+            raise ValueError(f"set {URL_VARIABLE} to the database the worker should use")
+        return value
+
+    @field_validator("github_token", mode="before")
+    @classmethod
+    def blank_means_no_token(cls, value: object) -> object:
+        return None if value == "" else value
