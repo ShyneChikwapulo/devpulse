@@ -76,3 +76,47 @@ class Job(Base):
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class PostStatus(StrEnum):
+    RECEIVED = "received"
+    ANALYSING = "analysing"
+    NEEDS_REVIEW = "needs_review"
+    READY = "ready"
+    APPROVED = "approved"
+    SCHEDULED = "scheduled"
+    PUBLISHING = "publishing"
+    PUBLISHED = "published"
+    FAILED = "failed"
+
+
+_POST_STATUSES = ", ".join(f"'{status.value}'" for status in PostStatus)
+
+
+class Post(Base):
+    """One solved problem in one language for one owner, with its latest source event."""
+
+    __tablename__ = "posts"
+    __table_args__ = (
+        UniqueConstraint("owner_id", "problem_key", name="uq_posts_owner_problem"),
+        Index("ix_posts_owner_status", "owner_id", "status"),
+        CheckConstraint(f"status in ({_POST_STATUSES})", name="ck_posts_status"),
+        CheckConstraint("revision >= 1", name="ck_posts_revision"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    owner_id: Mapped[str] = mapped_column(Text, nullable=False)
+    problem_key: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(
+        Text, nullable=False, server_default=PostStatus.RECEIVED.value
+    )
+    content_hash: Mapped[str] = mapped_column(Text, nullable=False)
+    revision: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("1"))
+    source_occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    event: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
