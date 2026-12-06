@@ -187,3 +187,34 @@ def recover_stale(sessions: sessionmaker[Session], older_than: timedelta) -> int
     )
     with sessions.begin() as session:
         return len(session.execute(statement.returning(Job.id)).all())
+
+
+def postpone(
+    sessions: sessionmaker[Session],
+    job: ClaimedJob,
+    worker_id: str,
+    delay: timedelta,
+    reason: str,
+) -> bool:
+    """Put a running job back in the queue for later without counting this attempt.
+
+    For work that cannot proceed yet, such as a rate-limited provider. Returns False when this
+    worker no longer holds the job.
+    """
+    statement = (
+        update(Job)
+        .where(Job.id == job.id, Job.status == _RUNNING, Job.locked_by == worker_id)
+        .values(
+            status=_QUEUED,
+            attempts=func.greatest(Job.attempts - 1, 0),
+            run_after=func.now() + delay,
+            locked_at=None,
+            locked_by=None,
+            last_error=reason[:MAX_ERROR_CHARS],
+            updated_at=func.now(),
+        )
+        .returning(Job.id)
+        .execution_options(synchronize_session=False)
+    )
+    with sessions.begin() as session:
+        return session.execute(statement).scalar_one_or_none() is not None

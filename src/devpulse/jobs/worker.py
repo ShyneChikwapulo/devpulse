@@ -7,7 +7,14 @@ from datetime import timedelta
 from sqlalchemy.orm import Session, sessionmaker
 
 from devpulse.db.models import JobStatus
-from devpulse.jobs.queue import ClaimedJob, claim_next, complete, fail, recover_stale
+from devpulse.jobs.queue import (
+    ClaimedJob,
+    claim_next,
+    complete,
+    fail,
+    postpone,
+    recover_stale,
+)
 
 logger = logging.getLogger("devpulse.jobs")
 
@@ -17,6 +24,15 @@ DEFAULT_STALE_AFTER = timedelta(minutes=10)
 
 class PermanentJobError(Exception):
     """Raised by a handler when retrying cannot help. The job becomes dead at once."""
+
+
+class PostponeJob(Exception):
+    """Raised by a handler to run the job again later without counting the attempt."""
+
+    def __init__(self, delay: timedelta, reason: str) -> None:
+        super().__init__(reason)
+        self.delay = delay
+        self.reason = reason
 
 
 @dataclass(frozen=True)
@@ -63,6 +79,16 @@ class Worker:
             logger.error("job %s (%s) cannot succeed: %s", job.id, job.kind, error)
             message = f"{type(error).__name__}: {error}"
             return fail(self._sessions, job, self._worker_id, message, permanent=True)
+        except PostponeJob as postponement:
+            logger.warning("job %s (%s) postponed: %s", job.id, job.kind, postponement.reason)
+            postponed = postpone(
+                self._sessions,
+                job,
+                self._worker_id,
+                postponement.delay,
+                postponement.reason,
+            )
+            return JobStatus.QUEUED if postponed else None
         except Exception as error:
             logger.exception("job %s (%s) failed on attempt %s", job.id, job.kind, job.attempts)
             message = f"{type(error).__name__}: {error}"
