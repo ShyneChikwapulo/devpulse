@@ -1,0 +1,107 @@
+import re
+from dataclasses import dataclass
+
+from devpulse.analysis.schema import (
+    MAX_TECHNIQUES,
+    TECHNIQUES,
+    AnalysisResult,
+    ComplexityClaim,
+    normalise_big_o,
+)
+
+MAX_CAPTION_CHARS = 280
+MIN_APPROACH_CHARS = 40
+
+_KNOWN = frozenset(TECHNIQUES)
+_I_FORMS = re.compile(r"\bI(?:'m|'ve|'ll|'d)?\b")
+_MY_FORMS = re.compile(r"\b(?:me|my|mine)\b", re.IGNORECASE)
+
+
+@dataclass(frozen=True)
+class Review:
+    result: AnalysisResult
+    reasons: tuple[str, ...]
+
+
+def _check_claim(label: str, claim: ComplexityClaim, lines: list[str]) -> list[str]:
+    problems: list[str] = []
+    try:
+        normalise_big_o(claim.big_o)
+    except ValueError:
+        problems.append(
+            f"the {label} complexity {claim.big_o!r} is not a readable Big-O expression"
+        )
+    if not claim.explanation.strip():
+        problems.append(f"the {label} complexity has no explanation")
+    if not claim.evidence_lines:
+        problems.append(f"the {label} complexity cites no lines of code")
+        return problems
+    outside = sorted({number for number in claim.evidence_lines if not 1 <= number <= len(lines)})
+    if outside:
+        listed = ", ".join(str(number) for number in outside)
+        problems.append(
+            f"the {label} complexity cites line(s) {listed}, but the code has {len(lines)} lines"
+        )
+    elif all(not lines[number - 1].strip() for number in claim.evidence_lines):
+        problems.append(f"the {label} complexity cites only blank lines")
+    return problems
+
+
+def _clean_techniques(raw: list[str]) -> list[str]:
+    cleaned: list[str] = []
+    for item in raw:
+        name = re.sub(r"[\s_]+", "-", item.strip().lower())
+        if name in _KNOWN and name not in cleaned:
+            cleaned.append(name)
+    return cleaned[:MAX_TECHNIQUES]
+
+
+def review_analysis(result: AnalysisResult, code: str) -> Review:
+    """Check a model's analysis against the code with fixed rules and return the cleaned result.
+
+    Any reason makes the post need a human review. The checks do not judge whether the
+    explanation is right. They only catch answers that are malformed, unsupported or suspicious.
+    """
+    lines = code.split("\n")
+    reasons: list[str] = []
+    reasons += _check_claim("time", result.time_complexity, lines)
+    reasons += _check_claim("space", result.space_complexity, lines)
+    techniques = _clean_techniques(result.techniques)
+    if not techniques:
+        reasons.append("none of the suggested techniques is recognised")
+    if len(result.approach.strip()) < MIN_APPROACH_CHARS:
+        reasons.append("the approach explanation is too short to be useful")
+    caption = result.caption.strip()
+    if not caption:
+        reasons.append("the caption is empty")
+    elif len(caption) > MAX_CAPTION_CHARS:
+        reasons.append(f"the caption is {len(caption)} characters, over {MAX_CAPTION_CHARS}")
+    if _I_FORMS.search(caption) or _MY_FORMS.search(caption):
+        reasons.append("the caption is in first person, so it may claim experience you never had")
+    if result.confidence == "low":
+        reasons.append("the model reported low confidence")
+    reasons += [
+        f"the model raised a concern: {concern.strip()}"
+        for concern in result.concerns
+        if concern.strip()
+    ]
+    cleaned = result.model_copy(update={"techniques": techniques, "caption": caption})
+    return Review(cleaned, tuple(reasons))
+
+
+def compare_complexity(label: str, first: ComplexityClaim, second: ComplexityClaim) -> str | None:
+    """Return a reason when two opinions disagree on a complexity, otherwise None."""
+    try:
+        expected = normalise_big_o(first.big_o)
+    except ValueError:
+        return None
+    try:
+        other = normalise_big_o(second.big_o)
+    except ValueError:
+        return f"the second opinion on {label} complexity, {second.big_o!r}, is not readable"
+    if expected != other:
+        return (
+            f"the two opinions disagree on {label} complexity: "
+            f"{first.big_o!r} against {second.big_o!r}"
+        )
+    return None
