@@ -14,6 +14,9 @@ class WorkerSettings(BaseSettings):
     database_url: SecretStr = Field(default=SecretStr(""), validate_default=True)
     github_token: SecretStr | None = None
     github_repository: str | None = Field(default=None, pattern=r"^[\w.-]+/[\w.-]+$")
+    owner_id: str = Field(default="local", min_length=1)
+    analysis_provider: str = Field(default="none", min_length=1)
+    analysis_second_opinion: bool = True
 
     @field_validator("database_url")
     @classmethod
@@ -26,3 +29,8 @@ class WorkerSettings(BaseSettings):
     @classmethod
     def blank_means_no_token(cls, value: object) -> object:
         return None if value == "" else value
+
+    @field_validator("analysis_provider", mode="before")
+    @classmethod
+    def provider_names_are_lowercase(cls, value: object) -> object:
+        return value.strip().lower() if isinstance(value, str) else value
