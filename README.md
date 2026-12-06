@@ -90,6 +90,18 @@ The first command processes every due job and exits with status 1 if a job died.
 polling until it receives SIGINT or SIGTERM. Files are read from GitHub at the pushed commit.
 Without DEVPULSE_GITHUB_TOKEN, a read-only token, GitHub allows about 60 requests an hour.
 
+## Analysis
+
+Posts are analysed by a provider behind the interface in devpulse.analysis.providers. The
+analysis explains the approach, gives time and space complexity with the lines that justify
+them, and is checked by fixed rules before a post becomes ready. Anything doubtful becomes
+needs_review. No provider is configured by default, so posts stay received.
+
+    uv run python -m devpulse.jobs.run --once --queue-analysis
+
+--queue-analysis queues analysis for posts that are still received. It needs
+DEVPULSE_ANALYSIS_PROVIDER to name a provider.
+
 ## Git workflow
 
 - Branch from main as type/name, where type is feat, fix, tune, docs or build.
@@ -108,7 +120,7 @@ Decisions are recorded in docs/adr.
 - [x] Project scaffold, CI and pre-commit hooks
 - [x] Normalised event model and LeetHub parser
 - [ ] Image rendering and design system (cards, pages and layout checks done; icons, motifs and difficulty themes pending)
-- [ ] AI analysis behind a provider interface
+- [ ] AI analysis behind a provider interface (interface, checks and job done; Gemini adapter next)
 - [ ] Service, database and signed webhook ingestion (webhook, storage, job queue, posts and the delivery worker done)
 - [ ] Portfolio publishing and approval flow
 - [ ] LinkedIn publishing
