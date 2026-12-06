@@ -101,3 +101,44 @@ def test_the_posts_migration_can_be_reversed_on_its_own(engine: Engine, database
     finally:
         upgrade(database_url)
     assert "posts" in inspect(engine).get_table_names()
+
+
+def test_the_analyses_migration_creates_the_table(engine: Engine) -> None:
+    inspector = inspect(engine)
+    columns = {column["name"]: column for column in inspector.get_columns("analyses")}
+    assert set(columns) == {
+        "id",
+        "owner_id",
+        "post_id",
+        "revision",
+        "outcome",
+        "result",
+        "reasons",
+        "provider",
+        "model",
+        "prompt_version",
+        "usage",
+        "created_at",
+    }
+    assert columns["result"]["nullable"]
+    assert columns["usage"]["nullable"]
+    assert not columns["reasons"]["nullable"]
+    keys = inspector.get_foreign_keys("analyses")
+    assert [(key["constrained_columns"], key["referred_table"]) for key in keys] == [
+        (["post_id"], "posts")
+    ]
+    indexes = {index["name"] for index in inspector.get_indexes("analyses")}
+    assert "ix_analyses_post_revision" in indexes
+
+
+def test_the_analyses_migration_can_be_reversed_on_its_own(
+    engine: Engine, database_url: str
+) -> None:
+    downgrade(database_url, "0003")
+    try:
+        names = inspect(engine).get_table_names()
+        assert "analyses" not in names
+        assert "posts" in names
+    finally:
+        upgrade(database_url)
+    assert "analyses" in inspect(engine).get_table_names()
