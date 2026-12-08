@@ -61,3 +61,12 @@ def test_the_opinion_request_does_not_show_the_technique_list_or_the_first_answe
 
 def test_the_prompt_version_is_recorded() -> None:
     assert PROMPT_VERSION
+
+
+def test_the_prompt_asks_for_complexity_in_the_inputs_and_clean_prose() -> None:
+    system = build_analysis_request(make_event(code=two_sum_code())).system
+    assert "derived counts such as the number of digits" in system
+    assert "Write logarithms as log" in system
+    assert "Start the approach with a capital letter" in system
+    opinion_system = build_opinion_request(make_event(code=two_sum_code())).system
+    assert "derived counts such as the number of digits" in opinion_system

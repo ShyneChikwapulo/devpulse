@@ -97,6 +97,10 @@ analysis explains the approach, gives time and space complexity with the lines t
 them, and is checked by fixed rules before a post becomes ready. Anything doubtful becomes
 needs_review. No provider is configured by default, so posts stay received.
 
+To use Gemini, put DEVPULSE_GEMINI_API_KEY in your git-ignored .env and set
+DEVPULSE_ANALYSIS_PROVIDER=gemini. DEVPULSE_GEMINI_MODEL picks the model. The model that
+actually answered is stored with each analysis, because a model name can move to a newer one.
+
     uv run python -m devpulse.jobs.run --once --queue-analysis
 
 --queue-analysis queues analysis for posts that are still received. It needs
@@ -120,7 +124,7 @@ Decisions are recorded in docs/adr.
 - [x] Project scaffold, CI and pre-commit hooks
 - [x] Normalised event model and LeetHub parser
 - [ ] Image rendering and design system (cards, pages and layout checks done; icons, motifs and difficulty themes pending)
-- [ ] AI analysis behind a provider interface (interface, checks and job done; Gemini adapter next)
+- [ ] AI analysis behind a provider interface (interface, checks, job and Gemini adapter done)
 - [ ] Service, database and signed webhook ingestion (webhook, storage, job queue, posts and the delivery worker done)
 - [ ] Portfolio publishing and approval flow
 - [ ] LinkedIn publishing

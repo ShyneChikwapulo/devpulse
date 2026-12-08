@@ -13,6 +13,7 @@ MAX_CAPTION_CHARS = 280
 MIN_APPROACH_CHARS = 40
 
 _KNOWN = frozenset(TECHNIQUES)
+_HYPHENATED = tuple(name for name in TECHNIQUES if "-" in name)
 _I_FORMS = re.compile(r"\bI(?:'m|'ve|'ll|'d)?\b")
 _MY_FORMS = re.compile(r"\b(?:me|my|mine)\b", re.IGNORECASE)
 
@@ -69,6 +70,21 @@ def review_analysis(result: AnalysisResult, code: str) -> Review:
     techniques = _clean_techniques(result.techniques)
     if not techniques:
         reasons.append("none of the suggested techniques is recognised")
+    if result.approach != result.approach.lstrip():
+        reasons.append("the approach text starts with stray whitespace, so it may be corrupted")
+    prose = " ".join(
+        [
+            result.approach,
+            result.caption,
+            result.time_complexity.explanation,
+            result.space_complexity.explanation,
+        ]
+    ).lower()
+    stray = [name for name in _HYPHENATED if name in prose and name not in techniques]
+    if stray:
+        reasons.append(
+            f"the explanation mentions {', '.join(stray)}, which is not in the technique list"
+        )
     if len(result.approach.strip()) < MIN_APPROACH_CHARS:
         reasons.append("the approach explanation is too short to be useful")
     caption = result.caption.strip()
@@ -85,7 +101,9 @@ def review_analysis(result: AnalysisResult, code: str) -> Review:
         for concern in result.concerns
         if concern.strip()
     ]
-    cleaned = result.model_copy(update={"techniques": techniques, "caption": caption})
+    cleaned = result.model_copy(
+        update={"techniques": techniques, "caption": caption, "approach": result.approach.strip()}
+    )
     return Review(cleaned, tuple(reasons))
 
 

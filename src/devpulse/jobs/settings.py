@@ -1,6 +1,8 @@
 from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from devpulse.analysis.gemini import DEFAULT_MODEL
+
 URL_VARIABLE = "DEVPULSE_DATABASE_URL"
 
 
@@ -17,6 +19,8 @@ class WorkerSettings(BaseSettings):
     owner_id: str = Field(default="local", min_length=1)
     analysis_provider: str = Field(default="none", min_length=1)
     analysis_second_opinion: bool = True
+    gemini_api_key: SecretStr | None = None
+    gemini_model: str = Field(default=DEFAULT_MODEL, min_length=1)
 
     @field_validator("database_url")
     @classmethod
@@ -25,9 +29,9 @@ class WorkerSettings(BaseSettings):
             raise ValueError(f"set {URL_VARIABLE} to the database the worker should use")
         return value
 
-    @field_validator("github_token", mode="before")
+    @field_validator("github_token", "gemini_api_key", mode="before")
     @classmethod
-    def blank_means_no_token(cls, value: object) -> object:
+    def blank_means_not_set(cls, value: object) -> object:
         return None if value == "" else value
 
     @field_validator("analysis_provider", mode="before")

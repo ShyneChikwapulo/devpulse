@@ -99,3 +99,20 @@ def test_a_missing_field_is_an_error() -> None:
 def test_the_technique_list_is_clean() -> None:
     assert len(set(TECHNIQUES)) == len(TECHNIQUES)
     assert all(name == name.lower() and " " not in name for name in TECHNIQUES)
+
+
+@pytest.mark.parametrize(
+    ("first", "second"),
+    [
+        ("O(log10 n)", "O(log n)"),
+        ("O(log2 n)", "O(lg n)"),
+        ("O(ln n)", "O(log(n))"),
+        ("O(n log2 n)", "O(n log n)"),
+    ],
+)
+def test_the_base_of_a_logarithm_does_not_matter(first: str, second: str) -> None:
+    assert normalise_big_o(first) == normalise_big_o(second)
+
+
+def test_a_logarithm_still_differs_from_a_linear_cost() -> None:
+    assert normalise_big_o("O(log10 n)") != normalise_big_o("O(n)")
