@@ -5,7 +5,7 @@ from enum import StrEnum
 from pydantic import BaseModel, ValidationError
 
 from devpulse.analysis.prompt import PROMPT_VERSION, build_analysis_request, build_opinion_request
-from devpulse.analysis.providers import LLMProvider, ProviderReply, ProviderRequest
+from devpulse.analysis.providers import LLMProvider, ProviderError, ProviderReply, ProviderRequest
 from devpulse.analysis.schema import AnalysisResult, ComplexityOpinion
 from devpulse.analysis.validation import compare_complexity, review_analysis
 from devpulse.core.events import SolutionEvent
@@ -65,14 +65,44 @@ def _tokens(replies: Sequence[ProviderReply], field: str) -> int | None:
     return sum(values) if values else None
 
 
+def _second_opinion_reasons(
+    provider: LLMProvider,
+    event: SolutionEvent,
+    result: AnalysisResult,
+    replies: list[ProviderReply],
+) -> list[str]:
+    """Cross-check the complexities. A provider failure here must not throw the first answer away.
+
+    The first answer cost a request that may be rationed, so a failed cross-check sends the post
+    to review with the reason instead of failing the job and repeating the first call.
+    """
+    try:
+        opinion, more = _ask(provider, build_opinion_request(event), ComplexityOpinion)
+    except ProviderError as error:
+        name = type(error).__name__
+        return [f"the second opinion was unavailable ({name}), so the complexity was not checked"]
+    replies += more
+    if opinion is None:
+        return ["the second opinion on complexity could not be read"]
+    reasons: list[str] = []
+    for label, first, second in (
+        ("time", result.time_complexity, opinion.time_complexity),
+        ("space", result.space_complexity, opinion.space_complexity),
+    ):
+        disagreement = compare_complexity(label, first, second)
+        if disagreement:
+            reasons.append(disagreement)
+    return reasons
+
+
 def analyse_solution(
     event: SolutionEvent, provider: LLMProvider, *, second_opinion: bool = True
 ) -> AnalysisOutcome:
     """Analyse one solution with a provider and decide whether the result can be trusted.
 
-    A ProviderError is not caught here, so the caller can retry or postpone. An answer that
-    cannot be read, fails a rule or disagrees with the second opinion is returned as
-    needs_review with the reasons, never as ready.
+    A ProviderError from the first call is not caught, so the caller can retry or postpone. An
+    answer that cannot be read, fails a rule, disagrees with the second opinion or could not be
+    cross-checked is returned as needs_review with the reasons, never as ready.
     """
     code = event.submission.code
     parsed, replies = _ask(provider, build_analysis_request(event), AnalysisResult)
@@ -82,18 +112,7 @@ def analyse_solution(
     review = review_analysis(parsed, code)
     reasons_list = list(review.reasons)
     if second_opinion:
-        opinion, more = _ask(provider, build_opinion_request(event), ComplexityOpinion)
-        replies += more
-        if opinion is None:
-            reasons_list.append("the second opinion on complexity could not be read")
-        else:
-            for label, first, second in (
-                ("time", review.result.time_complexity, opinion.time_complexity),
-                ("space", review.result.space_complexity, opinion.space_complexity),
-            ):
-                disagreement = compare_complexity(label, first, second)
-                if disagreement:
-                    reasons_list.append(disagreement)
+        reasons_list += _second_opinion_reasons(provider, event, review.result, replies)
     verdict = Verdict.READY if not reasons_list else Verdict.NEEDS_REVIEW
     return _outcome(provider, replies, verdict, review.result, tuple(reasons_list))
 
