@@ -4,6 +4,7 @@ import pytest
 from sqlalchemy.orm import Session, sessionmaker
 
 from devpulse.jobs.run import main
+from tests.db.env import isolate_worker_environment
 from tests.db.events import leethub_files
 from tests.db.pipeline import queue_job_for, sequence_push, store_delivery, stored_posts
 from tests.ingestion.leethub.test_github import FakeReader
@@ -13,10 +14,7 @@ Sessions = sessionmaker[Session]
 
 @pytest.fixture
 def configured(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, database_url: str) -> None:
-    monkeypatch.chdir(tmp_path)
-    monkeypatch.delenv("DEVPULSE_GITHUB_REPOSITORY", raising=False)
-    monkeypatch.delenv("DEVPULSE_GITHUB_TOKEN", raising=False)
-    monkeypatch.setenv("DEVPULSE_DATABASE_URL", database_url)
+    isolate_worker_environment(monkeypatch, tmp_path, database_url)
 
 
 def test_once_processes_the_queue_and_reports(
