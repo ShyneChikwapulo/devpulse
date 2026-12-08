@@ -1,3 +1,5 @@
+import re
+
 import httpx
 
 from devpulse.analysis.providers import (
@@ -13,6 +15,9 @@ DEFAULT_MODEL = "gemini-3.5-flash"
 DEFAULT_BASE_URL = "https://generativelanguage.googleapis.com/v1beta"
 DEFAULT_TIMEOUT_SECONDS = 90.0
 MAX_MESSAGE_CHARS = 300
+
+
+_RETRY_IN = re.compile(r"retry in (?:(\d+)h)?(?:(\d+)m)?(?:(\d+(?:\.\d+)?)s)?", re.IGNORECASE)
 
 
 def _int(value: object) -> int | None:
@@ -34,16 +39,26 @@ def _error_message(response: httpx.Response) -> str:
     return response.text[:MAX_MESSAGE_CHARS]
 
 
-def _retry_after(response: httpx.Response) -> float | None:
+def _retry_after(response: httpx.Response, message: str) -> float | None:
+    """Read how long to wait from the Retry-After header, or else from the message text.
+
+    A daily quota arrives as a 429 whose message says, for example, retry in 21h9m5s.
+    """
     value = response.headers.get("retry-after", "").strip()
-    return float(value) if value.isdigit() else None
+    if value.isdigit():
+        return float(value)
+    match = _RETRY_IN.search(message)
+    if match is None or not any(match.groups()):
+        return None
+    hours, minutes, seconds = match.groups()
+    return int(hours or 0) * 3600 + int(minutes or 0) * 60 + float(seconds or 0)
 
 
 def _error_for(response: httpx.Response, secret: str) -> ProviderError:
     status = response.status_code
     message = f"Gemini returned {status}: {_error_message(response)}".replace(secret, "[key]")
     if status == 429:
-        return ProviderRateLimited(message, _retry_after(response))
+        return ProviderRateLimited(message, _retry_after(response, message))
     if status == 408 or status >= 500:
         return ProviderUnavailable(message)
     return ProviderRejected(message)

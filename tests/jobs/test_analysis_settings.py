@@ -43,3 +43,8 @@ def test_the_provider_name_is_cleaned_and_the_options_are_read(
 )
 def test_the_wait_follows_the_hint_within_limits(hint: float | None, seconds: float) -> None:
     assert postpone_delay(hint).total_seconds() == seconds
+
+
+def test_a_daily_quota_wait_is_honoured_in_full() -> None:
+    assert postpone_delay(21 * 3600 + 9 * 60 + 5).total_seconds() == 76145.0
+    assert MAX_POSTPONE_SECONDS >= 25 * 3600

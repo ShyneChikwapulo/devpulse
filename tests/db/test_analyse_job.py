@@ -174,3 +174,21 @@ def test_an_analysis_is_discarded_when_the_post_is_revised_meanwhile(sessions: S
     assert analysis_rows(sessions) == []
     post = get_post(sessions, post_id)
     assert (post.revision, post.status) == (2, PostStatus.RECEIVED)
+
+
+def test_a_failing_second_opinion_keeps_the_first_analysis_and_does_not_fail_the_job(
+    sessions: Sessions,
+) -> None:
+    post_id = create_post(sessions)
+    job_id = queue(sessions, post_id)
+    provider = ScriptedProvider([as_json(analysis()), ProviderUnavailable("boom")])
+    result = analyse_worker(sessions, provider).run_once()
+    assert result is not None
+    assert result.status == JobStatus.SUCCEEDED
+    assert get_job(sessions, job_id).attempts == 1
+    assert get_post(sessions, post_id).status == PostStatus.NEEDS_REVIEW
+    (row,) = analysis_rows(sessions)
+    assert row.outcome == "needs_review"
+    assert row.result is not None
+    assert any("second opinion was unavailable" in reason for reason in row.reasons)
+    assert len(provider.requests) == 2

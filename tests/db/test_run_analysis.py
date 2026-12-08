@@ -8,6 +8,7 @@ from devpulse.jobs.run import main
 from tests.analysis.fakes import ScriptedProvider
 from tests.analysis.golden import analysis, as_json, claim, opinion
 from tests.db.analysis_support import create_post, get_post
+from tests.db.env import isolate_worker_environment
 from tests.db.events import leethub_files
 from tests.db.pipeline import sequence_push, store_delivery, stored_posts
 from tests.ingestion.leethub.test_github import FakeReader
@@ -17,10 +18,7 @@ Sessions = sessionmaker[Session]
 
 @pytest.fixture
 def configured(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, database_url: str) -> None:
-    monkeypatch.chdir(tmp_path)
-    for variable in ("GITHUB_REPOSITORY", "GITHUB_TOKEN", "ANALYSIS_PROVIDER", "OWNER_ID"):
-        monkeypatch.delenv(f"DEVPULSE_{variable}", raising=False)
-    monkeypatch.setenv("DEVPULSE_DATABASE_URL", database_url)
+    isolate_worker_environment(monkeypatch, tmp_path, database_url)
 
 
 def test_queueing_analysis_needs_a_provider(

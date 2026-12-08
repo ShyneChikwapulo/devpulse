@@ -92,3 +92,15 @@ def test_provider_errors_are_not_swallowed() -> None:
     with pytest.raises(ProviderRateLimited) as caught:
         analyse_solution(EVENT, provider)
     assert caught.value.retry_after_seconds == 30.0
+
+
+def test_a_second_opinion_that_cannot_be_reached_keeps_the_first_answer_for_review() -> None:
+    provider = ScriptedProvider([as_json(analysis()), ProviderRateLimited("daily limit", 3600.0)])
+    outcome = analyse_solution(EVENT, provider)
+    assert outcome.verdict is Verdict.NEEDS_REVIEW
+    assert outcome.result is not None
+    assert outcome.result.time_complexity.big_o == "O(n^2)"
+    assert len(outcome.reasons) == 1
+    assert "second opinion was unavailable (ProviderRateLimited)" in outcome.reasons[0]
+    assert (outcome.input_tokens, outcome.output_tokens) == (100, 50)
+    assert len(provider.requests) == 2

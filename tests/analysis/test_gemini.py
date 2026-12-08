@@ -213,3 +213,42 @@ def test_the_key_is_removed_from_error_messages() -> None:
 def test_an_empty_key_is_refused() -> None:
     with pytest.raises(ValueError, match="API key"):
         GeminiProvider("")
+
+
+REAL_DAILY_LIMIT = (
+    "Rate limit exceeded for model gemini-3.6-flash (limit: 20 requests per day on Free Tier). "
+    "Please retry in 21h9m5s or upgrade your tier at https://ai.dev/rate-limit."
+)
+
+
+def rate_limited(message: str, headers: dict[str, str] | None = None) -> ProviderRateLimited:
+    handler = respond(429, {"message": message}, headers=headers)
+    with pytest.raises(ProviderRateLimited) as caught:
+        provider_for(handler).generate(REQUEST)
+    return caught.value
+
+
+def test_the_wait_is_read_from_the_message_of_a_real_daily_limit_error() -> None:
+    error = rate_limited(REAL_DAILY_LIMIT)
+    assert error.retry_after_seconds == 21 * 3600 + 9 * 60 + 5
+    assert "20 requests per day" in str(error)
+
+
+@pytest.mark.parametrize(
+    ("message", "seconds"),
+    [
+        ("Please retry in 30s.", 30.0),
+        ("Please retry in 2m.", 120.0),
+        ("Please retry in 1h.", 3600.0),
+        ("Please retry in 1m30.5s.", 90.5),
+        ("Retry in 4h20m please", 4 * 3600 + 20 * 60),
+    ],
+)
+def test_other_spellings_of_the_wait_are_read(message: str, seconds: float) -> None:
+    assert rate_limited(message).retry_after_seconds == seconds
+
+
+def test_the_header_wins_over_the_message_and_no_hint_means_none() -> None:
+    assert rate_limited(REAL_DAILY_LIMIT, {"retry-after": "7"}).retry_after_seconds == 7.0
+    assert rate_limited("Too many requests").retry_after_seconds is None
+    assert rate_limited("Please retry in a while").retry_after_seconds is None
