@@ -76,7 +76,10 @@ def main(
         print(f"configuration error: {error}", file=sys.stderr)
         return 2
     try:
-        chosen = provider or build_provider(settings.analysis_provider)
+        key = settings.gemini_api_key.get_secret_value() if settings.gemini_api_key else None
+        chosen = provider or build_provider(
+            settings.analysis_provider, gemini_api_key=key, gemini_model=settings.gemini_model
+        )
     except ValueError as error:
         print(f"configuration error: {error}", file=sys.stderr)
         return 2
