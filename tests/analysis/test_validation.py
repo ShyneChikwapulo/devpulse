@@ -5,7 +5,13 @@ import pytest
 from devpulse.analysis.schema import AnalysisResult, ComplexityClaim
 from devpulse.analysis.validation import compare_complexity, review_analysis
 from devpulse.core.code import normalise_code
-from tests.analysis.golden import analysis, claim, two_sum_code
+from tests.analysis.golden import (
+    analysis,
+    claim,
+    live_palindrome_analysis,
+    palindrome_code,
+    two_sum_code,
+)
 
 CODE = normalise_code(two_sum_code())
 
@@ -116,3 +122,36 @@ def test_different_complexities_disagree() -> None:
 def test_an_unreadable_second_opinion_is_reported_but_an_unreadable_first_is_not() -> None:
     assert "not readable" in str(compare_complexity("space", make_claim("O(1)"), make_claim("x")))
     assert compare_complexity("space", make_claim("x"), make_claim("O(1)")) is None
+
+
+def test_the_real_corrupted_answer_from_gemini_is_caught() -> None:
+    result = AnalysisResult.model_validate(live_palindrome_analysis())
+    reviewed = review_analysis(result, normalise_code(palindrome_code()))
+    assert len(reviewed.reasons) == 2
+    assert any("stray whitespace" in reason for reason in reviewed.reasons)
+    assert any("dynamic-programming" in reason for reason in reviewed.reasons)
+    assert reviewed.result.approach.startswith("dynamic-programming checks")
+
+
+def test_leading_whitespace_in_the_approach_is_flagged_and_removed() -> None:
+    cleaned, reasons = review(
+        approach="  Scans every pair of values and returns the first match that is found."
+    )
+    assert any("stray whitespace" in reason for reason in reasons)
+    assert cleaned.approach.startswith("Scans")
+
+
+def test_a_hyphenated_technique_in_the_prose_that_is_not_listed_is_flagged() -> None:
+    _, reasons = review(approach="A sliding-window scan over every pair of values in the array.")
+    assert any("sliding-window" in reason for reason in reasons)
+
+
+def test_a_hyphenated_technique_that_is_listed_may_appear_in_the_prose() -> None:
+    _, reasons = review(approach="A brute-force scan over every pair of values in the array.")
+    assert reasons == ()
+
+
+def test_the_real_complexity_answers_for_palindrome_no_longer_disagree() -> None:
+    live = live_palindrome_analysis()
+    first = make_claim(live["time_complexity"]["big_o"])
+    assert compare_complexity("time", first, make_claim("O(log x)")) is None
