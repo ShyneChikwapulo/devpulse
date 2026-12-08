@@ -41,6 +41,7 @@ _SYMBOLS = {"\u00b2": "^2", "\u00b3": "^3", "\u00d7": "*", "\u00b7": "*"}
 _BIG_O = re.compile(r"^o\((?P<body>.+)\)$")
 _BODY = re.compile(r"^[a-z0-9+*^/().,-]+$")
 _LOG_CALL = re.compile(r"log\(([a-z0-9]+)\)")
+_LOG_BASE = re.compile(r"(?:log|lg|ln)\d*")
 
 
 class _Model(BaseModel):
@@ -89,6 +90,7 @@ def normalise_big_o(text: str) -> str:
     body = match["body"]
     if len(body) > MAX_BIG_O_CHARS or _BODY.match(body) is None:
         raise ValueError(f"{text!r} is not a readable Big-O expression")
+    body = _LOG_BASE.sub("log", body)
     body = _LOG_CALL.sub(r"log\1", body)
     if "(" not in body:
         terms = body.split("+")
