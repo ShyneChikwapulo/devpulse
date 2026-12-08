@@ -45,3 +45,14 @@ The comparison now ignores the base of logarithms, the prompt asks for complexit
 themselves, and two rules flag leading whitespace in the approach and hyphenated technique names
 in the prose that the technique list does not include. A disagreement that remains is sent to
 review on purpose. Retry limits for a busy provider are still to be tuned.
+
+## Quota
+
+A 429 on 2026-12-08 reported a limit of 20 requests per day on the free tier for the model that
+really served the request, with a wait of 21 hours. One post needs two requests, so at most ten
+posts a day fit, and only if no request is wasted. A failed second call used to fail the job, so
+the next attempt repeated the first call. The first answer is now kept and the post goes to
+review with the reason that the cross-check was unavailable. A wait asked for by the provider is
+read from the Retry-After header or from the message text and is honoured for up to 26 hours,
+because retrying every hour against a daily quota only adds failed requests. A second provider
+for failover, and as an independent second opinion, is the next step.
