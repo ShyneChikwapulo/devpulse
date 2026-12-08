@@ -12,7 +12,7 @@ from devpulse.posts.analysis_store import begin_analysis, finish_analysis, reset
 logger = logging.getLogger("devpulse.jobs.analyse")
 
 MIN_POSTPONE_SECONDS = 5.0
-MAX_POSTPONE_SECONDS = 3600.0
+MAX_POSTPONE_SECONDS = 26 * 3600.0
 DEFAULT_POSTPONE_SECONDS = 900.0
 
 
