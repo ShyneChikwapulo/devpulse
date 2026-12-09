@@ -106,6 +106,21 @@ actually answered is stored with each analysis, because a model name can move to
 --queue-analysis queues analysis for posts that are still received. It needs
 DEVPULSE_ANALYSIS_PROVIDER to name a provider.
 
+## Reviewing posts
+
+Nothing is published without a human decision. The review commands work on the posts of
+DEVPULSE_OWNER_ID in DEVPULSE_DATABASE_URL:
+
+    uv run python -m devpulse.review list
+    uv run python -m devpulse.review show 1
+    uv run python -m devpulse.review show 1 --json > post1.json
+    uv run python -m devpulse.review edit 1 --from-file post1.json
+    uv run python -m devpulse.review approve 1
+    uv run python -m devpulse.review skip 1
+
+A post that needs review is approved only with --accept-reasons, after reading the reasons.
+An edit is stored as a new analysis from the human provider and the history is kept.
+
 ## Git workflow
 
 - Branch from main as type/name, where type is feat, fix, tune, docs or build.
