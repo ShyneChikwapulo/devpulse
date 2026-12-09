@@ -142,3 +142,32 @@ def test_the_analyses_migration_can_be_reversed_on_its_own(
     finally:
         upgrade(database_url)
     assert "analyses" in inspect(engine).get_table_names()
+
+
+def test_the_skipped_status_migration_converts_skipped_posts_when_reversed(
+    engine: Engine, database_url: str
+) -> None:
+    from sqlalchemy import text
+
+    with engine.begin() as connection:
+        connection.execute(
+            text(
+                "INSERT INTO posts (owner_id, problem_key, content_hash, source_occurred_at,"
+                " event, status) VALUES ('o', 'k', 'h', now(), '{}'::jsonb, 'skipped')"
+            )
+        )
+    downgrade(database_url, "0004")
+    try:
+        with engine.begin() as connection:
+            status = connection.execute(text("SELECT status FROM posts")).scalar_one()
+            assert status == "needs_review"
+            refused = False
+            try:
+                connection.execute(text("UPDATE posts SET status = 'skipped'"))
+            except Exception:
+                refused = True
+            assert refused
+    finally:
+        upgrade(database_url)
+    with engine.begin() as connection:
+        connection.execute(text("UPDATE posts SET status = 'skipped'"))

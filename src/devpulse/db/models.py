@@ -89,6 +89,7 @@ class PostStatus(StrEnum):
     PUBLISHING = "publishing"
     PUBLISHED = "published"
     FAILED = "failed"
+    SKIPPED = "skipped"
 
 
 _POST_STATUSES = ", ".join(f"'{status.value}'" for status in PostStatus)
