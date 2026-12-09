@@ -121,6 +121,19 @@ DEVPULSE_OWNER_ID in DEVPULSE_DATABASE_URL:
 A post that needs review is approved only with --accept-reasons, after reading the reasons.
 An edit is stored as a new analysis from the human provider and the history is kept.
 
+## Publishing to the portfolio
+
+A post is published as a pull request on the portfolio repository, so its deploy preview is the
+last look before it goes live. The token is a fine-grained GitHub token limited to that one
+repository, with Contents and Pull requests read and write. Put it in .env, never in git.
+
+    uv run python -m devpulse.publish check
+    uv run python -m devpulse.publish check --write
+    uv run python -m devpulse.publish files 1 --out out/publish
+
+check shows what the token can do, and with --write it makes and deletes a test branch.
+files writes the exact markdown and images of a post into a folder, as a preview only.
+
 ## Git workflow
 
 - Branch from main as type/name, where type is feat, fix, tune, docs or build.
