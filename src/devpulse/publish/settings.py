@@ -1,0 +1,43 @@
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+from pydantic import Field, SecretStr, field_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class PublishSettings(BaseSettings):
+    """Publishing configuration, read from DEVPULSE_ variables and a local .env file.
+
+    Every setting is optional here, because each command needs a different few. The commands
+    say which ones they are missing.
+    """
+
+    model_config = SettingsConfigDict(
+        env_prefix="DEVPULSE_", env_file=".env", extra="ignore", frozen=True
+    )
+
+    database_url: SecretStr | None = None
+    owner_id: str = Field(default="local", min_length=1)
+    portfolio_repository: str | None = Field(default=None, pattern=r"^[\w.-]+/[\w.-]+$")
+    portfolio_token: SecretStr | None = None
+    portfolio_base_branch: str = Field(default="main", min_length=1)
+    timezone: str = Field(default="UTC", min_length=1)
+    rasterizer: str = Field(default="playwright", min_length=1)
+
+    @field_validator("database_url", "portfolio_token", "portfolio_repository", mode="before")
+    @classmethod
+    def blank_means_not_set(cls, value: object) -> object:
+        return None if value == "" else value
+
+    @field_validator("timezone")
+    @classmethod
+    def known_timezone(cls, value: str) -> str:
+        try:
+            ZoneInfo(value)
+        except (ZoneInfoNotFoundError, ValueError) as error:
+            raise ValueError(
+                f"{value!r} is not a known timezone, for example Africa/Johannesburg"
+            ) from error
+        return value
+
+    def zone(self) -> ZoneInfo:
+        return ZoneInfo(self.timezone)
