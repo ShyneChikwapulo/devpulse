@@ -90,7 +90,16 @@ class Worker:
             )
             return JobStatus.QUEUED if postponed else None
         except Exception as error:
-            logger.exception("job %s (%s) failed on attempt %s", job.id, job.kind, job.attempts)
+            if getattr(error, "transient", False):
+                logger.warning(
+                    "job %s (%s) failed on attempt %s: %s",
+                    job.id,
+                    job.kind,
+                    job.attempts,
+                    error,
+                )
+            else:
+                logger.exception("job %s (%s) failed on attempt %s", job.id, job.kind, job.attempts)
             message = f"{type(error).__name__}: {error}"
             return fail(self._sessions, job, self._worker_id, message)
         return JobStatus.SUCCEEDED if complete(self._sessions, job, self._worker_id) else None

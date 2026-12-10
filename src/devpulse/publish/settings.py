@@ -1,3 +1,4 @@
+from datetime import time
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import Field, SecretStr, field_validator
@@ -27,6 +28,10 @@ class PublishSettings(BaseSettings):
     rasterizer: str = Field(default="playwright", min_length=1)
     publish_max_per_day: int = Field(default=1, ge=1, le=HARD_MAX_PER_DAY)
     publish_max_posts: int = Field(default=3, ge=1, le=MAX_POSTS_PER_PUBLICATION)
+    auto_approve: bool = False
+    publish_at: time = time(15, 30)
+    tick_seconds: int = Field(default=60, ge=5, le=3600)
+    analysis_retry_minutes: int = Field(default=30, ge=0, le=1440)
 
     @field_validator("database_url", "portfolio_token", "portfolio_repository", mode="before")
     @classmethod
