@@ -1,0 +1,42 @@
+# To do
+
+## After the full scope is done
+
+- Redesign the post card images so they look even better and are more personal. This was asked
+  for once the rest of the scope works. Ideas collected so far:
+  - balanced title wrapping, so a long title does not leave one word alone
+  - GitHub and language icons
+  - small motifs for the technique, such as a hash map or a sliding window
+  - themes by difficulty
+  - an option to leave comments out of the code
+  - general polish of colours, spacing and fonts
+- Keep the rules that already hold: the code is shown exactly as written, and a card checks its
+  own layout and fonts. Cards that are already published keep their old image until updating a
+  published post in place exists.
+
+## Known gaps in what is built
+
+- Updating a published post in place. A post that is revised after it was published is left out
+  of publishing with a reason, because republishing it as new would overwrite the images of the
+  live one. It needs the earlier markdown path and date to be reused.
+- A scheduled worker. One long-running loop should queue analysis for posts that are waiting,
+  including ones whose job died, publish at a set time of day within the daily limit, and sync
+  merged pull requests. Today each of those is a command that is run by hand.
+- Provider overload. A job uses its five attempts in about eight minutes of Gemini being busy
+  and then dies. It should wait instead, and the log should show one line, not a traceback.
+- Automatic approval of ready posts that have no reasons, only after the manual gate has
+  proved itself for some weeks.
+- A second analysis provider, if the free tier's daily limit ever becomes a problem. A paid
+  Gemini tier is the other option.
+- Find out whether the portfolio's daily rebuild reaches Netlify. The workflow ends green even
+  when its secret is missing.
+- A post's date is the time its pull request was opened, so a pull request merged much later
+  shows an earlier date.
+
+## Still to build
+
+- Deployment: a GitHub App for the webhook and the solutions repository, a hosted server and
+  database, and a scheduled call that wakes the server.
+- LinkedIn publishing, with an idempotency key stored before each call.
+- A place to add your own notes to a caption.
+- Support for LeetSync next to LeetHub, and topics that arrive after the solution commit.

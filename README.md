@@ -148,6 +148,11 @@ publish opens one pull request for the approved posts, or finishes one that was 
 By default one is opened per day, and never more than three. Look at its deploy preview, then
 merge it on GitHub, and run sync so the posts are recorded as published.
 
+## What is left
+
+See docs/todo.md for what is not built yet and what is planned for later, including a redesign
+of the post images once the full scope is done.
+
 ## Git workflow
 
 - Branch from main as type/name, where type is feat, fix, tune, docs or build.
