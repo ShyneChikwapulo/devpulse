@@ -153,6 +153,19 @@ merge it on GitHub, and run sync so the posts are recorded as published.
 See docs/todo.md for what is not built yet and what is planned for later, including a redesign
 of the post images once the full scope is done.
 
+## Running it hands-off
+
+One pass does everything that is due: it queues analysis for waiting posts, runs jobs,
+approves clean posts when DEVPULSE_AUTO_APPROVE is on, records merged pull requests and opens
+the day's pull request once DEVPULSE_PUBLISH_AT has passed.
+
+    uv run python -m devpulse.tick --once
+    uv run python -m devpulse.tick
+
+The second command repeats every DEVPULSE_TICK_SECONDS until it is stopped. Merging the pull
+request on GitHub is the approval. A pull request that is closed without merging is not
+proposed again until a post is approved by hand.
+
 ## Git workflow
 
 - Branch from main as type/name, where type is feat, fix, tune, docs or build.

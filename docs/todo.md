@@ -40,3 +40,16 @@
 - LinkedIn publishing, with an idempotency key stored before each call.
 - A place to add your own notes to a caption.
 - Support for LeetSync next to LeetHub, and topics that arrive after the solution commit.
+
+## Added when the hands-off worker was built
+
+- The scheduled worker now exists as python -m devpulse.tick. It still needs somewhere to run
+  all the time and a way for new solutions to reach it without a public webhook.
+- Ingest by polling the solutions repository, so that no public webhook or GitHub App is needed
+  and missed pushes are caught. A command to import one existing folder belongs with it.
+- Tell the owner when a post needs review, for example in the pull request text or by email.
+  Today such a post waits quietly until review list is run.
+- Optional: merge the pull request from DevPulse at a chosen time after the owner marks it
+  ready, so a post goes live at the slot without being merged by hand.
+- An approved post that was already published stays approved and is skipped every time. It
+  needs updating a published post in place.
