@@ -3,6 +3,9 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+HARD_MAX_PER_DAY = 3
+MAX_POSTS_PER_PUBLICATION = 10
+
 
 class PublishSettings(BaseSettings):
     """Publishing configuration, read from DEVPULSE_ variables and a local .env file.
@@ -22,6 +25,8 @@ class PublishSettings(BaseSettings):
     portfolio_base_branch: str = Field(default="main", min_length=1)
     timezone: str = Field(default="UTC", min_length=1)
     rasterizer: str = Field(default="playwright", min_length=1)
+    publish_max_per_day: int = Field(default=1, ge=1, le=HARD_MAX_PER_DAY)
+    publish_max_posts: int = Field(default=3, ge=1, le=MAX_POSTS_PER_PUBLICATION)
 
     @field_validator("database_url", "portfolio_token", "portfolio_repository", mode="before")
     @classmethod

@@ -134,6 +134,20 @@ repository, with Contents and Pull requests read and write. Put it in .env, neve
 check shows what the token can do, and with --write it makes and deletes a test branch.
 files writes the exact markdown and images of a post into a folder, as a preview only.
 
+### Opening pull requests
+
+Approve a post with the review commands, then publish. DEVPULSE_DATABASE_URL, the portfolio
+settings and DEVPULSE_TIMEZONE must be set.
+
+    uv run python -m devpulse.publish publish
+    uv run python -m devpulse.publish status
+    uv run python -m devpulse.publish sync
+    uv run python -m devpulse.publish abandon 1
+
+publish opens one pull request for the approved posts, or finishes one that was interrupted.
+By default one is opened per day, and never more than three. Look at its deploy preview, then
+merge it on GitHub, and run sync so the posts are recorded as published.
+
 ## Git workflow
 
 - Branch from main as type/name, where type is feat, fix, tune, docs or build.

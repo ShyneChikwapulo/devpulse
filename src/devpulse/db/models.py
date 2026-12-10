@@ -149,3 +149,66 @@ class Analysis(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
+
+
+class PublicationStatus(StrEnum):
+    OPENING = "opening"
+    OPEN = "open"
+    MERGED = "merged"
+    CLOSED = "closed"
+    FAILED = "failed"
+
+
+_PUBLICATION_STATUSES = ", ".join(f"'{status.value}'" for status in PublicationStatus)
+
+
+class Publication(Base):
+    """One pull request on the portfolio repository, carrying one or more posts."""
+
+    __tablename__ = "publications"
+    __table_args__ = (
+        UniqueConstraint("owner_id", "repository", "branch", name="uq_publications_branch"),
+        Index("ix_publications_owner_status", "owner_id", "status"),
+        CheckConstraint(f"status in ({_PUBLICATION_STATUSES})", name="ck_publications_status"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    owner_id: Mapped[str] = mapped_column(Text, nullable=False)
+    repository: Mapped[str] = mapped_column(Text, nullable=False)
+    base_branch: Mapped[str] = mapped_column(Text, nullable=False)
+    branch: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(
+        Text, nullable=False, server_default=PublicationStatus.OPENING.value
+    )
+    title: Mapped[str] = mapped_column(Text, nullable=False)
+    body: Mapped[str] = mapped_column(Text, nullable=False)
+    pr_number: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    pr_url: Mapped[str | None] = mapped_column(Text, nullable=True)
+    opened_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+
+class PublicationPost(Base):
+    """A post inside a publication, with the exact event and analysis that were selected."""
+
+    __tablename__ = "publication_posts"
+    __table_args__ = (Index("ix_publication_posts_post", "post_id"),)
+
+    publication_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("publications.id", ondelete="CASCADE"), primary_key=True
+    )
+    post_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("posts.id", ondelete="CASCADE"), primary_key=True
+    )
+    revision: Mapped[int] = mapped_column(Integer, nullable=False)
+    analysis_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("analyses.id", ondelete="CASCADE"), nullable=False
+    )
+    event: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    result: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)

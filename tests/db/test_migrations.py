@@ -171,3 +171,45 @@ def test_the_skipped_status_migration_converts_skipped_posts_when_reversed(
         upgrade(database_url)
     with engine.begin() as connection:
         connection.execute(text("UPDATE posts SET status = 'skipped'"))
+
+
+def test_the_publications_migration_creates_both_tables(engine: Engine) -> None:
+    inspector = inspect(engine)
+    publications = {column["name"] for column in inspector.get_columns("publications")}
+    assert publications == {
+        "id",
+        "owner_id",
+        "repository",
+        "base_branch",
+        "branch",
+        "status",
+        "title",
+        "body",
+        "pr_number",
+        "pr_url",
+        "opened_at",
+        "finished_at",
+        "created_at",
+        "updated_at",
+    }
+    posts = {column["name"]: column for column in inspector.get_columns("publication_posts")}
+    assert set(posts) == {"publication_id", "post_id", "revision", "analysis_id", "event", "result"}
+    assert not any(column["nullable"] for column in posts.values())
+    keys = inspector.get_foreign_keys("publication_posts")
+    assert sorted(key["referred_table"] for key in keys) == ["analyses", "posts", "publications"]
+    uniques = [item["column_names"] for item in inspector.get_unique_constraints("publications")]
+    assert ["owner_id", "repository", "branch"] in uniques
+
+
+def test_the_publications_migration_can_be_reversed_on_its_own(
+    engine: Engine, database_url: str
+) -> None:
+    downgrade(database_url, "0005")
+    try:
+        names = inspect(engine).get_table_names()
+        assert "publications" not in names
+        assert "publication_posts" not in names
+        assert "posts" in names
+    finally:
+        upgrade(database_url)
+    assert "publication_posts" in inspect(engine).get_table_names()

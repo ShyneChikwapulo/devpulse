@@ -22,7 +22,7 @@ def test_the_migrations_ship_with_the_package() -> None:
 
 def test_the_history_has_a_single_head() -> None:
     script = ScriptDirectory.from_config(alembic_config(URL))
-    assert script.get_heads() == ["0005"]
+    assert script.get_heads() == ["0006"]
 
 
 def test_migrating_needs_a_database_url(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
