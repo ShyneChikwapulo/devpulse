@@ -32,6 +32,8 @@ class ProviderRateLimited(ProviderError):
 class ProviderUnavailable(ProviderError):
     """The provider could not be reached or failed on its side. Worth retrying with backoff."""
 
+    transient = True
+
 
 class ProviderRejected(ProviderError):
     """The provider refused this request for good, for example bad credentials."""

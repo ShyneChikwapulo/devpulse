@@ -13,6 +13,8 @@ class PublishRateLimited(PublishError):
 class PublishUnavailable(PublishError):
     """Something failed that is worth trying again: the network, GitHub or the browser."""
 
+    transient = True
+
 
 class PublishRejected(PublishError):
     """The request cannot succeed as it is, such as a wrong token or a missing permission."""
