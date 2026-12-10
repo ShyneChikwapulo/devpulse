@@ -1,0 +1,118 @@
+import argparse
+import logging
+import signal
+import sys
+import threading
+from collections.abc import Sequence
+from datetime import datetime, timedelta
+from types import FrameType
+
+import httpx
+from pydantic import ValidationError
+
+from devpulse.analysis.factory import build_provider
+from devpulse.analysis.providers import LLMProvider
+from devpulse.db.engine import create_db_engine, session_factory
+from devpulse.jobs.handlers import ReaderFactory
+from devpulse.jobs.run import build_worker
+from devpulse.jobs.settings import WorkerSettings
+from devpulse.publish.github import PortfolioRepository
+from devpulse.publish.settings import PublishSettings
+from devpulse.render.png import Rasterizer, get_rasterizer
+from devpulse.tick.runner import TickConfig, run_forever, run_tick
+
+logger = logging.getLogger("devpulse.tick")
+
+
+def main(
+    argv: Sequence[str] | None = None,
+    *,
+    provider: LLMProvider | None = None,
+    reader_for: ReaderFactory | None = None,
+    rasterizer: Rasterizer | None = None,
+    http_client: httpx.Client | None = None,
+    now: datetime | None = None,
+) -> int:
+    parser = argparse.ArgumentParser(prog="devpulse.tick", description="Run DevPulse hands-off.")
+    parser.add_argument("--once", action="store_true", help="do one pass and exit")
+    args = parser.parse_args(argv)
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+    logging.getLogger("httpx").setLevel(logging.WARNING)
+    try:
+        worker_settings = WorkerSettings()
+        publish_settings = PublishSettings()
+    except ValidationError as error:
+        print(f"configuration error: {error}", file=sys.stderr)
+        return 2
+    try:
+        key = (
+            worker_settings.gemini_api_key.get_secret_value()
+            if worker_settings.gemini_api_key
+            else None
+        )
+        chosen = provider or build_provider(
+            worker_settings.analysis_provider,
+            gemini_api_key=key,
+            gemini_model=worker_settings.gemini_model,
+        )
+        used_rasterizer = rasterizer or get_rasterizer(publish_settings.rasterizer)
+    except ValueError as error:
+        print(f"configuration error: {error}", file=sys.stderr)
+        return 2
+    sessions = session_factory(create_db_engine(worker_settings.database_url.get_secret_value()))
+    repository: PortfolioRepository | None = None
+    if publish_settings.portfolio_repository and publish_settings.portfolio_token:
+        repository = PortfolioRepository(
+            publish_settings.portfolio_repository,
+            publish_settings.portfolio_token.get_secret_value(),
+            client=http_client,
+        )
+    else:
+        logger.warning("no portfolio repository or token is set, so nothing will be published")
+    zone = publish_settings.zone()
+    config = TickConfig(
+        owner_id=publish_settings.owner_id,
+        zone=zone,
+        publish_at=publish_settings.publish_at,
+        auto_approve=publish_settings.auto_approve,
+        queue_analysis=chosen is not None,
+        analysis_retry=timedelta(minutes=publish_settings.analysis_retry_minutes),
+        base_branch=publish_settings.portfolio_base_branch,
+        max_posts=publish_settings.publish_max_posts,
+        max_per_day=publish_settings.publish_max_per_day,
+    )
+    worker = build_worker(worker_settings, sessions, reader_for=reader_for, provider=chosen)
+
+    def tick() -> tuple[str, ...]:
+        return run_tick(
+            worker,
+            sessions,
+            config,
+            repository=repository,
+            rasterizer=used_rasterizer,
+            now=now or datetime.now(zone),
+        )
+
+    if args.once:
+        lines = tick()
+        for line in lines:
+            print(line)
+        if not lines:
+            print("nothing to do")
+        return 0
+    stop = threading.Event()
+
+    def request_stop(signal_number: int, frame: FrameType | None) -> None:
+        stop.set()
+
+    signal.signal(signal.SIGINT, request_stop)
+    signal.signal(signal.SIGTERM, request_stop)
+    logger.info(
+        "running every %s seconds; publishing from %s %s; auto-approve %s",
+        publish_settings.tick_seconds,
+        publish_settings.publish_at.strftime("%H:%M"),
+        publish_settings.timezone,
+        "on" if publish_settings.auto_approve else "off",
+    )
+    run_forever(tick, stop, publish_settings.tick_seconds)
+    return 0
