@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta
+from datetime import datetime, time, timedelta
 
 import pytest
 from pydantic import ValidationError
@@ -78,3 +78,37 @@ def test_the_daily_and_per_pull_request_limits_have_safe_defaults_and_bounds(
         with pytest.raises(ValidationError):
             PublishSettings()
         monkeypatch.setenv(f"DEVPULSE_{name}", "1")
+
+
+def test_the_scheduling_settings_have_safe_defaults_and_are_read(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    settings = PublishSettings()
+    assert settings.auto_approve is False
+    assert settings.publish_at == time(15, 30)
+    assert (settings.tick_seconds, settings.analysis_retry_minutes) == (60, 30)
+    monkeypatch.setenv("DEVPULSE_AUTO_APPROVE", "true")
+    monkeypatch.setenv("DEVPULSE_PUBLISH_AT", "16:30")
+    monkeypatch.setenv("DEVPULSE_TICK_SECONDS", "120")
+    monkeypatch.setenv("DEVPULSE_ANALYSIS_RETRY_MINUTES", "0")
+    settings = PublishSettings()
+    assert settings.auto_approve is True
+    assert settings.publish_at == time(16, 30)
+    assert (settings.tick_seconds, settings.analysis_retry_minutes) == (120, 0)
+
+
+@pytest.mark.parametrize(
+    ("name", "value"),
+    [
+        ("PUBLISH_AT", "25:00"),
+        ("PUBLISH_AT", "soon"),
+        ("TICK_SECONDS", "1"),
+        ("ANALYSIS_RETRY_MINUTES", "-1"),
+    ],
+)
+def test_bad_scheduling_settings_are_refused(
+    monkeypatch: pytest.MonkeyPatch, name: str, value: str
+) -> None:
+    monkeypatch.setenv(f"DEVPULSE_{name}", value)
+    with pytest.raises(ValidationError):
+        PublishSettings()
