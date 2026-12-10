@@ -1,4 +1,6 @@
-from sqlalchemy import func, select, update
+from datetime import timedelta
+
+from sqlalchemy import func, or_, select, update
 from sqlalchemy.orm import Session
 
 from devpulse.analysis.service import AnalysisOutcome, Verdict
@@ -88,19 +90,20 @@ def finish_analysis(
     return True
 
 
-def queue_pending_analyses(session: Session, owner_id: str) -> int:
+def queue_pending_analyses(
+    session: Session, owner_id: str, *, cooldown: timedelta | None = None
+) -> int:
     """Queue analysis for every post still received that has no analysis job in progress.
 
+    With a cooldown, a post whose analysis job ended less than that long ago is skipped as well,
+    so a provider that keeps failing is tried again every so often and not in a tight loop.
     Returns how many jobs were queued. Calling it again right away queues nothing.
     """
+    busy = Job.status.in_([JobStatus.QUEUED.value, JobStatus.RUNNING.value])
+    recent = busy if cooldown is None else or_(busy, Job.updated_at >= func.now() - cooldown)
     active = {
         (payload.get("post_id"), payload.get("revision"))
-        for payload in session.scalars(
-            select(Job.payload).where(
-                Job.kind == ANALYSE_POST,
-                Job.status.in_([JobStatus.QUEUED.value, JobStatus.RUNNING.value]),
-            )
-        )
+        for payload in session.scalars(select(Job.payload).where(Job.kind == ANALYSE_POST, recent))
     }
     waiting = session.execute(
         select(Post.id, Post.revision)
