@@ -59,3 +59,22 @@ def test_the_repository_must_look_like_owner_slash_name(
     monkeypatch.setenv("DEVPULSE_PORTFOLIO_REPOSITORY", value)
     with pytest.raises(ValidationError):
         PublishSettings()
+
+
+def test_the_daily_and_per_pull_request_limits_have_safe_defaults_and_bounds(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    settings = PublishSettings()
+    assert (settings.publish_max_per_day, settings.publish_max_posts) == (1, 3)
+    monkeypatch.setenv("DEVPULSE_PUBLISH_MAX_PER_DAY", "3")
+    monkeypatch.setenv("DEVPULSE_PUBLISH_MAX_POSTS", "10")
+    assert PublishSettings().publish_max_per_day == 3
+    for name, bad in (
+        ("PUBLISH_MAX_PER_DAY", "4"),
+        ("PUBLISH_MAX_PER_DAY", "0"),
+        ("PUBLISH_MAX_POSTS", "11"),
+    ):
+        monkeypatch.setenv(f"DEVPULSE_{name}", bad)
+        with pytest.raises(ValidationError):
+            PublishSettings()
+        monkeypatch.setenv(f"DEVPULSE_{name}", "1")

@@ -6,12 +6,15 @@ from pathlib import Path
 
 import httpx
 from pydantic import ValidationError
+from sqlalchemy.orm import Session, sessionmaker
 
 from devpulse.db.engine import create_db_engine, session_factory
 from devpulse.publish.bundle import build_bundle
 from devpulse.publish.errors import PublishError
 from devpulse.publish.github import PortfolioRepository
-from devpulse.publish.settings import PublishSettings
+from devpulse.publish.runner import run_publish, sync_publications
+from devpulse.publish.settings import MAX_POSTS_PER_PUBLICATION, PublishSettings
+from devpulse.publish.store import abandon_publication, list_publications
 from devpulse.render.png import Rasterizer, get_rasterizer
 from devpulse.review import service
 from devpulse.review.service import ReviewError
@@ -21,6 +24,29 @@ class ConfigurationError(Exception):
     """A setting is missing or wrong. The message says which."""
 
 
+def _sessions(settings: PublishSettings) -> sessionmaker[Session]:
+    if settings.database_url is None:
+        raise ConfigurationError("set DEVPULSE_DATABASE_URL to the database DevPulse uses")
+    return session_factory(create_db_engine(settings.database_url.get_secret_value()))
+
+
+def _repository(settings: PublishSettings, http_client: httpx.Client | None) -> PortfolioRepository:
+    if settings.portfolio_repository is None or settings.portfolio_token is None:
+        raise ConfigurationError("set DEVPULSE_PORTFOLIO_REPOSITORY and DEVPULSE_PORTFOLIO_TOKEN")
+    return PortfolioRepository(
+        settings.portfolio_repository,
+        settings.portfolio_token.get_secret_value(),
+        client=http_client,
+    )
+
+
+def _rasterizer(settings: PublishSettings, given: Rasterizer | None) -> Rasterizer:
+    try:
+        return given or get_rasterizer(settings.rasterizer)
+    except ValueError as error:
+        raise ConfigurationError(str(error)) from error
+
+
 def _files(
     settings: PublishSettings,
     args: argparse.Namespace,
@@ -28,13 +54,8 @@ def _files(
     now: datetime | None,
     rasterizer: Rasterizer | None,
 ) -> int:
-    if settings.database_url is None:
-        raise ConfigurationError("set DEVPULSE_DATABASE_URL to the database DevPulse uses")
-    try:
-        chosen = rasterizer or get_rasterizer(settings.rasterizer)
-    except ValueError as error:
-        raise ConfigurationError(str(error)) from error
-    sessions = session_factory(create_db_engine(settings.database_url.get_secret_value()))
+    sessions = _sessions(settings)
+    chosen = _rasterizer(settings, rasterizer)
     with sessions() as session:
         detail = service.get_post(session, settings.owner_id, args.post_id)
     if detail.analysis is None or detail.analysis.result is None:
@@ -53,17 +74,90 @@ def _files(
 
 
 def _check(
-    settings: PublishSettings, args: argparse.Namespace, *, http_client: httpx.Client | None
+    settings: PublishSettings, args: argparse.Namespace, http_client: httpx.Client | None
 ) -> int:
-    if settings.portfolio_repository is None or settings.portfolio_token is None:
-        raise ConfigurationError("set DEVPULSE_PORTFOLIO_REPOSITORY and DEVPULSE_PORTFOLIO_TOKEN")
-    repository = PortfolioRepository(
-        settings.portfolio_repository,
-        settings.portfolio_token.get_secret_value(),
-        client=http_client,
-    )
+    repository = _repository(settings, http_client)
     for line in repository.check_access(settings.portfolio_base_branch, write=args.write):
         print(line)
+    return 0
+
+
+def _publish(
+    settings: PublishSettings,
+    args: argparse.Namespace,
+    *,
+    now: datetime | None,
+    rasterizer: Rasterizer | None,
+    http_client: httpx.Client | None,
+) -> int:
+    sessions = _sessions(settings)
+    repository = _repository(settings, http_client)
+    chosen = _rasterizer(settings, rasterizer)
+    limit = args.max_posts if args.max_posts is not None else settings.publish_max_posts
+    if not 1 <= limit <= MAX_POSTS_PER_PUBLICATION:
+        raise ConfigurationError(f"--max-posts must be between 1 and {MAX_POSTS_PER_PUBLICATION}")
+    zone = settings.zone()
+    report = run_publish(
+        sessions,
+        repository,
+        chosen,
+        owner_id=settings.owner_id,
+        base_branch=settings.portfolio_base_branch,
+        zone=zone,
+        now=now or datetime.now(zone).replace(microsecond=0),
+        max_posts=limit,
+        max_per_day=settings.publish_max_per_day,
+        force=args.force,
+    )
+    for line in report.lines:
+        print(line)
+    return 0
+
+
+def _sync(settings: PublishSettings, http_client: httpx.Client | None) -> int:
+    sessions = _sessions(settings)
+    repository = _repository(settings, http_client)
+    results = sync_publications(sessions, repository, settings.owner_id)
+    if not results:
+        print("no open pull requests")
+    for result in results:
+        print(
+            f"publication {result.publication_id}: "
+            f"pull request #{result.pull_number} is {result.state}"
+        )
+        for post_id, status in result.posts:
+            print(f"  post {post_id} is now {status}")
+    return 0
+
+
+def _status(settings: PublishSettings) -> int:
+    sessions = _sessions(settings)
+    with sessions() as session:
+        records = list_publications(session, settings.owner_id)
+    if not records:
+        print("no publications")
+        return 0
+    zone = settings.zone()
+    for record in records:
+        number = f"#{record.pr_number}" if record.pr_number is not None else "-"
+        opened = record.opened_at.astimezone(zone).strftime("%Y-%m-%d %H:%M")
+        print(f"{record.id:>4}  {record.status:<8} {number:<5} {opened}  {record.title}")
+        if record.pr_url:
+            print(f"      {record.pr_url}")
+        for post in record.posts:
+            print(
+                f"      post {post.post_id}  {post.event.problem_key}  {post.event.problem.title}"
+            )
+    return 0
+
+
+def _abandon(settings: PublishSettings, args: argparse.Namespace) -> int:
+    sessions = _sessions(settings)
+    with sessions.begin() as session:
+        changed = abandon_publication(session, settings.owner_id, args.publication_id)
+    print(f"publication {args.publication_id} abandoned")
+    for post_id, status in sorted(changed.items()):
+        print(f"  post {post_id} is now {status}")
     return 0
 
 
@@ -81,6 +175,13 @@ def main(
     files.add_argument("--out", type=Path, default=Path("out/publish"))
     check = commands.add_parser("check", help="check that the portfolio token works")
     check.add_argument("--write", action="store_true", help="also make and delete a test branch")
+    publish = commands.add_parser("publish", help="open a pull request for the approved posts")
+    publish.add_argument("--max-posts", type=int, help="most posts in one pull request")
+    publish.add_argument("--force", action="store_true", help="allow one more than the daily limit")
+    commands.add_parser("sync", help="record merged and closed pull requests")
+    commands.add_parser("status", help="list publications")
+    abandon = commands.add_parser("abandon", help="give up a publication that never opened")
+    abandon.add_argument("publication_id", type=int)
     args = parser.parse_args(argv)
     try:
         settings = PublishSettings()
@@ -90,7 +191,15 @@ def main(
     try:
         if args.command == "files":
             return _files(settings, args, now=now, rasterizer=rasterizer)
-        return _check(settings, args, http_client=http_client)
+        if args.command == "check":
+            return _check(settings, args, http_client)
+        if args.command == "publish":
+            return _publish(settings, args, now=now, rasterizer=rasterizer, http_client=http_client)
+        if args.command == "sync":
+            return _sync(settings, http_client)
+        if args.command == "status":
+            return _status(settings)
+        return _abandon(settings, args)
     except ConfigurationError as error:
         print(f"configuration error: {error}", file=sys.stderr)
         return 2
