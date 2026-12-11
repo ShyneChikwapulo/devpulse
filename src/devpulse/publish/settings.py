@@ -32,6 +32,7 @@ class PublishSettings(BaseSettings):
     publish_at: time = time(15, 30)
     tick_seconds: int = Field(default=60, ge=5, le=3600)
     analysis_retry_minutes: int = Field(default=30, ge=0, le=1440)
+    hide_links: bool = False
 
     @field_validator("database_url", "portfolio_token", "portfolio_repository", mode="before")
     @classmethod
