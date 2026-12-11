@@ -194,6 +194,8 @@ class ChromeCliRasterizer:
                 f"--window-size={WIDTH_PX},{HEIGHT_PX}",
                 "--virtual-time-budget=5000",
             ]
+            if os.environ.get("DEVPULSE_CHROME_NO_SANDBOX") == "1":
+                base.append("--no-sandbox")
             dom = self._runner([*base, "--dump-dom", page.as_uri()], _dom_complete)
             if FONTS_READY_MARKER not in dom:
                 raise RasterError("the bundled Fira Code fonts did not load")

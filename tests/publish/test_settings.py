@@ -112,3 +112,9 @@ def test_bad_scheduling_settings_are_refused(
     monkeypatch.setenv(f"DEVPULSE_{name}", value)
     with pytest.raises(ValidationError):
         PublishSettings()
+
+
+def test_links_are_shown_unless_hiding_them_is_asked_for(monkeypatch: pytest.MonkeyPatch) -> None:
+    assert PublishSettings().hide_links is False
+    monkeypatch.setenv("DEVPULSE_HIDE_LINKS", "true")
+    assert PublishSettings().hide_links is True

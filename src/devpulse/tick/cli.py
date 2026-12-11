@@ -9,6 +9,7 @@ from types import FrameType
 
 import httpx
 from pydantic import ValidationError
+from sqlalchemy.engine import make_url
 
 from devpulse.analysis.factory import build_provider
 from devpulse.analysis.providers import LLMProvider
@@ -22,9 +23,16 @@ from devpulse.publish.github import PortfolioRepository
 from devpulse.publish.settings import PublishSettings
 from devpulse.render.png import Rasterizer, get_rasterizer
 from devpulse.service.sinks import DatabaseSink
+from devpulse.tick.redact import Redactor, install_log_redaction
 from devpulse.tick.runner import TickConfig, run_forever, run_tick
 
 logger = logging.getLogger("devpulse.tick")
+
+
+def database_names(settings: WorkerSettings) -> list[str]:
+    """The names of the database that a public log must not show: its host and its password."""
+    url = make_url(settings.database_url.get_secret_value())
+    return [name for name in (url.host, url.password) if name]
 
 
 def main(
@@ -48,6 +56,11 @@ def main(
     except ValidationError as error:
         print(f"configuration error: {error}", file=sys.stderr)
         return 2
+    redactor = Redactor(
+        enabled=publish_settings.hide_links,
+        hidden=[publish_settings.portfolio_repository or "", *database_names(worker_settings)],
+    )
+    install_log_redaction(redactor)
     try:
         key = (
             worker_settings.gemini_api_key.get_secret_value()
@@ -126,7 +139,7 @@ def main(
     if args.once:
         lines = tick()
         for line in lines:
-            print(line)
+            print(redactor(line))
         if not lines:
             print("nothing to do")
         return 0

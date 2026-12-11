@@ -1,4 +1,5 @@
-from collections.abc import Callable
+import logging
+from collections.abc import Callable, Iterator
 from pathlib import Path
 
 import httpx
@@ -100,3 +101,28 @@ def test_an_unknown_rasterizer_is_a_configuration_error(
     monkeypatch.setenv("DEVPULSE_RASTERIZER", "nope")
     assert main(["--once"]) == 2
     assert "unknown rasterizer 'nope'" in capsys.readouterr().err
+
+
+@pytest.fixture
+def keep_log_formatters() -> Iterator[None]:
+    root = logging.getLogger()
+    saved = [(handler, handler.formatter) for handler in root.handlers]
+    yield
+    for handler, formatter in saved:
+        handler.setFormatter(formatter)
+
+
+def test_with_hidden_links_nothing_that_names_the_portfolio_is_printed(
+    sessions: Sessions,
+    configured: None,
+    keep_log_formatters: None,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    monkeypatch.setenv("DEVPULSE_HIDE_LINKS", "true")
+    approved_post(sessions)
+    assert run(gh.FakeGitHub(), "--once") == 0
+    out = capsys.readouterr().out
+    assert "opened pull request #1 with 1 post(s): [link hidden]" in out
+    assert "github.com" not in out
+    assert f"{gh.OWNER}/{gh.NAME}" not in out
