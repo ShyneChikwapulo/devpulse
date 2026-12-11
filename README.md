@@ -179,6 +179,11 @@ The first run starts at the current commit and reads nothing. After that each ru
 tick, reads the commits that are at least two minutes old and stores them as a push event. The
 import command adds one existing folder when you want an older solution on the site.
 
+## Deployment
+
+DevPulse runs as a scheduled GitHub Actions workflow against a Neon database, so nothing needs
+to run on a personal machine. See docs/deploy.md for how it works and what to do when it stops.
+
 ## Git workflow
 
 - Branch from main as type/name, where type is feat, fix, tune, docs or build.
