@@ -6,7 +6,7 @@ from urllib.parse import quote
 
 import httpx
 
-from devpulse.ingestion.github.contents import GitHubError
+from devpulse.ingestion.github.contents import GitHubError, describe_failure
 
 API_URL = "https://api.github.com"
 PAGE_SIZE = 100
@@ -144,7 +144,11 @@ class GitHubHistory:
         if response.status_code == 404 and missing_ok:
             return None
         if response.status_code != 200:
-            raise GitHubError(f"GitHub returned {response.status_code} for {path or '/'}")
+            raise GitHubError(
+                describe_failure(
+                    response, path or "/", authenticated="Authorization" in self._headers
+                )
+            )
         try:
             return response.json()
         except ValueError as error:
