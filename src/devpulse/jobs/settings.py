@@ -21,6 +21,8 @@ class WorkerSettings(BaseSettings):
     analysis_second_opinion: bool = True
     gemini_api_key: SecretStr | None = None
     gemini_model: str = Field(default=DEFAULT_MODEL, min_length=1)
+    poll_settle_seconds: int = Field(default=120, ge=0, le=3600)
+    poll_max_commits: int = Field(default=50, ge=1, le=250)
 
     @field_validator("database_url")
     @classmethod
