@@ -3,7 +3,7 @@ import logging
 import signal
 import sys
 import threading
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from datetime import datetime, timedelta
 from types import FrameType
 
@@ -16,9 +16,12 @@ from devpulse.db.engine import create_db_engine, session_factory
 from devpulse.jobs.handlers import ReaderFactory
 from devpulse.jobs.run import build_worker
 from devpulse.jobs.settings import WorkerSettings
+from devpulse.poll.history import GitHubHistory
+from devpulse.poll.runner import poll_repository
 from devpulse.publish.github import PortfolioRepository
 from devpulse.publish.settings import PublishSettings
 from devpulse.render.png import Rasterizer, get_rasterizer
+from devpulse.service.sinks import DatabaseSink
 from devpulse.tick.runner import TickConfig, run_forever, run_tick
 
 logger = logging.getLogger("devpulse.tick")
@@ -31,6 +34,7 @@ def main(
     reader_for: ReaderFactory | None = None,
     rasterizer: Rasterizer | None = None,
     http_client: httpx.Client | None = None,
+    history_client: httpx.Client | None = None,
     now: datetime | None = None,
 ) -> int:
     parser = argparse.ArgumentParser(prog="devpulse.tick", description="Run DevPulse hands-off.")
@@ -82,6 +86,31 @@ def main(
         max_per_day=publish_settings.publish_max_per_day,
     )
     worker = build_worker(worker_settings, sessions, reader_for=reader_for, provider=chosen)
+    poll: Callable[[datetime], tuple[str, ...]] | None = None
+    if worker_settings.github_repository:
+        solutions = worker_settings.github_repository
+        solutions_token = (
+            worker_settings.github_token.get_secret_value()
+            if worker_settings.github_token
+            else None
+        )
+        history = GitHubHistory(solutions, token=solutions_token, client=history_client)
+        sink = DatabaseSink(sessions, config.owner_id)
+        settle = timedelta(seconds=worker_settings.poll_settle_seconds)
+
+        def read_new_commits(moment: datetime) -> tuple[str, ...]:
+            return poll_repository(
+                sessions,
+                history,
+                sink,
+                owner_id=config.owner_id,
+                repository=solutions,
+                now=moment,
+                settle=settle,
+                max_commits=worker_settings.poll_max_commits,
+            ).lines
+
+        poll = read_new_commits
 
     def tick() -> tuple[str, ...]:
         return run_tick(
@@ -90,6 +119,7 @@ def main(
             config,
             repository=repository,
             rasterizer=used_rasterizer,
+            poll=poll,
             now=now or datetime.now(zone),
         )
 
