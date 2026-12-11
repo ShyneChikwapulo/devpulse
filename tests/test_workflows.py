@@ -9,7 +9,21 @@ WORKFLOWS = Path(__file__).parents[1] / ".github" / "workflows"
 ALLOWED_SECRETS = {
     "DEVPULSE_DATABASE_URL",
     "DEVPULSE_GEMINI_API_KEY",
+    "DEVPULSE_PORTFOLIO_REPOSITORY",
     "DEVPULSE_PORTFOLIO_TOKEN",
+}
+PUBLIC_SETTINGS = {
+    "DEVPULSE_OWNER_ID",
+    "DEVPULSE_GITHUB_REPOSITORY",
+    "DEVPULSE_PORTFOLIO_BASE_BRANCH",
+    "DEVPULSE_ANALYSIS_PROVIDER",
+    "DEVPULSE_GEMINI_MODEL",
+    "DEVPULSE_AUTO_APPROVE",
+    "DEVPULSE_PUBLISH_AT",
+    "DEVPULSE_TIMEZONE",
+    "DEVPULSE_RASTERIZER",
+    "DEVPULSE_CHROME_NO_SANDBOX",
+    "DEVPULSE_HIDE_LINKS",
 }
 
 
@@ -104,3 +118,13 @@ def test_the_database_step_sends_its_output_nowhere() -> None:
     steps = [s for s in tick_job()["steps"] if "db.migrate" in str(s.get("run", ""))]
     assert len(steps) == 1
     assert "> /dev/null" in steps[0]["run"]
+
+
+def test_only_settings_that_may_be_public_are_written_in_the_file() -> None:
+    """GitHub prints a step's environment at the top of its log, and the file is public."""
+    assert set(tick_job()["env"]) <= PUBLIC_SETTINGS
+
+
+def test_the_private_portfolio_repository_comes_from_a_secret() -> None:
+    assert "DEVPULSE_PORTFOLIO_REPOSITORY" not in tick_job()["env"]
+    assert "DEVPULSE_PORTFOLIO_REPOSITORY: ${{ secrets.DEVPULSE_PORTFOLIO_REPOSITORY }}" in source()

@@ -36,3 +36,11 @@ If that happens, a free external scheduler can call the manual trigger. The sche
 kept alive, and the portfolio token expires after about 90 days. A GitHub App would fix the token
 and also notify the owner of new pull requests, and it is on the to-do list. Nothing tells the
 owner a pull request is ready, so for now the pull request list is where to look.
+
+## Correction after the first run
+
+The first run printed the private portfolio repository's name in its log header, because the
+name was written in the public workflow and GitHub prints each step's environment. The name is
+now a secret that only the tick step receives. A test allows only settings that may be public
+in the file's environment, so a private name cannot be added there again. The redaction of
+ADR 0020's decision covers what the tick prints and cannot hide what GitHub prints.
