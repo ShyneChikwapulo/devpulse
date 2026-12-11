@@ -10,6 +10,8 @@ _REPOSITORY = re.compile(r"^[\w.-]+/[\w.-]+$")
 class GitHubError(RuntimeError):
     """Raised when GitHub cannot be read. These failures are worth retrying later."""
 
+    transient = True
+
 
 class GitHubContentsReader:
     """Reads files of one repository at a given commit through the GitHub contents API.

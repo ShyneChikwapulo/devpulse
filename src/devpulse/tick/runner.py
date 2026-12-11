@@ -47,6 +47,7 @@ def run_tick(
     repository: PortfolioRepository | None,
     rasterizer: Rasterizer,
     now: datetime,
+    poll: Callable[[datetime], tuple[str, ...]] | None = None,
 ) -> tuple[str, ...]:
     """Do everything that is due, once. It keeps no state, so any scheduler can call it.
 
@@ -62,7 +63,10 @@ def run_tick(
             logger.warning("%s: %s", name, error)
             lines.append(f"{name} failed: {type(error).__name__}: {error}")
         except Exception as error:
-            logger.exception("%s failed", name)
+            if getattr(error, "transient", False):
+                logger.warning("%s: %s", name, error)
+            else:
+                logger.exception("%s failed", name)
             lines.append(f"{name} failed: {type(error).__name__}: {error}")
 
     def queue() -> None:
@@ -126,6 +130,11 @@ def run_tick(
         for line in report.lines:
             logger.debug("publishing: %s", line)
 
+    def poll_stage() -> None:
+        if poll is not None:
+            lines.extend(poll(now))
+
+    stage("polling for new solutions", poll_stage)
     if config.queue_analysis:
         stage("queueing analysis", queue)
     stage("processing jobs", jobs)

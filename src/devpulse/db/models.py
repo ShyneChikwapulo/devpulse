@@ -212,3 +212,17 @@ class PublicationPost(Base):
     )
     event: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
     result: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+
+
+class RepositoryCursor(Base):
+    """The last commit read from a repository that DevPulse follows by polling."""
+
+    __tablename__ = "repository_cursors"
+
+    owner_id: Mapped[str] = mapped_column(Text, primary_key=True)
+    repository: Mapped[str] = mapped_column(Text, primary_key=True)
+    branch: Mapped[str] = mapped_column(Text, nullable=False)
+    last_sha: Mapped[str] = mapped_column(Text, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )

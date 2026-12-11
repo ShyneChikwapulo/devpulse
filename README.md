@@ -166,6 +166,19 @@ The second command repeats every DEVPULSE_TICK_SECONDS until it is stopped. Merg
 request on GitHub is the approval. A pull request that is closed without merging is not
 proposed again until a post is approved by hand.
 
+## Following the solutions repository
+
+DevPulse reads new commits by polling, so no webhook or public address is needed. Set
+DEVPULSE_GITHUB_REPOSITORY to the solutions repository.
+
+    uv run python -m devpulse.poll once
+    uv run python -m devpulse.poll status
+    uv run python -m devpulse.poll import 0001-two-sum
+
+The first run starts at the current commit and reads nothing. After that each run, and each
+tick, reads the commits that are at least two minutes old and stores them as a push event. The
+import command adds one existing folder when you want an older solution on the site.
+
 ## Git workflow
 
 - Branch from main as type/name, where type is feat, fix, tune, docs or build.

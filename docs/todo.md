@@ -45,8 +45,11 @@
 
 - The scheduled worker now exists as python -m devpulse.tick. It still needs somewhere to run
   all the time and a way for new solutions to reach it without a public webhook.
-- Ingest by polling the solutions repository, so that no public webhook or GitHub App is needed
-  and missed pushes are caught. A command to import one existing folder belongs with it.
+- Deploy the tick: a scheduled GitHub Actions workflow with a hosted Neon Postgres, so that
+  nothing has to run on a personal machine. Keep scheduled workflows alive, because GitHub
+  disables them in a public repository after 60 days without activity.
+- Remember that the logs of a public repository are public, so the tick must print counts
+  and links only.
 - Tell the owner when a post needs review, for example in the pull request text or by email.
   Today such a post waits quietly until review list is run.
 - Optional: merge the pull request from DevPulse at a chosen time after the owner marks it

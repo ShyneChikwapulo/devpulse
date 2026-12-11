@@ -213,3 +213,25 @@ def test_the_publications_migration_can_be_reversed_on_its_own(
     finally:
         upgrade(database_url)
     assert "publication_posts" in inspect(engine).get_table_names()
+
+
+def test_the_cursors_migration_creates_the_table(engine: Engine) -> None:
+    inspector = inspect(engine)
+    columns = {column["name"]: column for column in inspector.get_columns("repository_cursors")}
+    assert set(columns) == {"owner_id", "repository", "branch", "last_sha", "updated_at"}
+    assert not any(column["nullable"] for column in columns.values())
+    key = inspector.get_pk_constraint("repository_cursors")
+    assert key["constrained_columns"] == ["owner_id", "repository"]
+
+
+def test_the_cursors_migration_can_be_reversed_on_its_own(
+    engine: Engine, database_url: str
+) -> None:
+    downgrade(database_url, "0006")
+    try:
+        names = inspect(engine).get_table_names()
+        assert "repository_cursors" not in names
+        assert "publications" in names
+    finally:
+        upgrade(database_url)
+    assert "repository_cursors" in inspect(engine).get_table_names()
