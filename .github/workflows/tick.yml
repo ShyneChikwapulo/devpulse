@@ -1,0 +1,51 @@
+name: Tick
+
+# Runs DevPulse every half hour. GitHub may start a run late, which does not matter: the day's
+# pull request can be opened at any time between the publish time and midnight.
+on:
+  schedule:
+    - cron: "7,37 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: devpulse-tick
+  cancel-in-progress: false
+
+jobs:
+  tick:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      DEVPULSE_OWNER_ID: local
+      DEVPULSE_GITHUB_REPOSITORY: ShyneChikwapulo/leetcode-solutions
+      DEVPULSE_PORTFOLIO_REPOSITORY: ShyneChikwapulo/Shine-Portfolio-V2
+      DEVPULSE_PORTFOLIO_BASE_BRANCH: main
+      DEVPULSE_ANALYSIS_PROVIDER: gemini
+      DEVPULSE_GEMINI_MODEL: gemini-3.5-flash
+      DEVPULSE_AUTO_APPROVE: "true"
+      DEVPULSE_PUBLISH_AT: "15:30"
+      DEVPULSE_TIMEZONE: Africa/Johannesburg
+      DEVPULSE_RASTERIZER: chrome
+      DEVPULSE_CHROME_NO_SANDBOX: "1"
+      DEVPULSE_HIDE_LINKS: "true"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - name: Install
+        run: uv sync --locked --no-dev
+      - name: Bring the database up to date
+        env:
+          DEVPULSE_DATABASE_URL: ${{ secrets.DEVPULSE_DATABASE_URL }}
+        run: uv run --no-sync python -m devpulse.db.migrate > /dev/null && echo "database is up to date"
+      - name: Tick
+        env:
+          DEVPULSE_DATABASE_URL: ${{ secrets.DEVPULSE_DATABASE_URL }}
+          DEVPULSE_GEMINI_API_KEY: ${{ secrets.DEVPULSE_GEMINI_API_KEY }}
+          DEVPULSE_PORTFOLIO_TOKEN: ${{ secrets.DEVPULSE_PORTFOLIO_TOKEN }}
+          DEVPULSE_GITHUB_TOKEN: ${{ github.token }}
+        run: uv run --no-sync python -m devpulse.tick --once
