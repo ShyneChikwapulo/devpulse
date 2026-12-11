@@ -13,6 +13,24 @@ class GitHubError(RuntimeError):
     transient = True
 
 
+def describe_failure(response: httpx.Response, what: str, *, authenticated: bool) -> str:
+    """Say what GitHub answered, with its own explanation and a hint when a limit was reached."""
+    message = f"GitHub returned {response.status_code} for {what}"
+    try:
+        body = response.json()
+    except ValueError:
+        body = None
+    detail = body.get("message") if isinstance(body, dict) else None
+    if isinstance(detail, str) and detail.strip():
+        message += f": {' '.join(detail.split())[:200]}"
+    if response.headers.get("x-ratelimit-remaining") == "0" or "rate limit" in message.lower():
+        if authenticated:
+            message += ". The rate limit was reached and resets within the hour"
+        else:
+            message += ". Set DEVPULSE_GITHUB_TOKEN, because a token raises the limit"
+    return message
+
+
 class GitHubContentsReader:
     """Reads files of one repository at a given commit through the GitHub contents API.
 
@@ -51,7 +69,9 @@ class GitHubContentsReader:
         if response.status_code == 404:
             raise FileNotFoundError(path)
         if response.status_code != 200:
-            raise GitHubError(f"GitHub returned {response.status_code} for {path}")
+            raise GitHubError(
+                describe_failure(response, path, authenticated="Authorization" in self._headers)
+            )
         try:
             return response.content.decode("utf-8")
         except UnicodeDecodeError as error:
