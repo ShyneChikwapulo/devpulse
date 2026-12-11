@@ -15,8 +15,8 @@ and that does not matter.
 
 - Code and workflow: this repository. The workflow runs the latest commit of the default branch.
 - Database: a Neon project, reached with a direct connection string, not the pooled one.
-- Secrets, in the repository settings: DEVPULSE_DATABASE_URL, DEVPULSE_GEMINI_API_KEY and
-  DEVPULSE_PORTFOLIO_TOKEN. They are only given to the two steps that need them.
+- Secrets, in the repository settings: DEVPULSE_DATABASE_URL, DEVPULSE_GEMINI_API_KEY,
+  DEVPULSE_PORTFOLIO_REPOSITORY and DEVPULSE_PORTFOLIO_TOKEN. They are only given to the two steps that need them.
 - Settings that are not secret are in the workflow file. Change them there.
 
 ## Rules for this being a public repository
@@ -56,3 +56,12 @@ To pause it: gh workflow disable tick.yml. To resume: gh workflow enable tick.ym
   then.
 - A post was turned down in the pull request. Close the pull request. The post goes back to
   ready and is not proposed again until it is approved by hand.
+
+## Why the portfolio's repository name is a secret
+
+The portfolio repository is private, and this one is public. GitHub prints the environment of
+every step at the top of its log, and the workflow file is public too, so a name written in the
+file shows up in both. As a secret it is masked in the logs and is not in the file. The first
+run, on 2026-12-11, showed the name because it was written in the file at the time. The name
+remains in the history of the file, which is not worth rewriting, and the old run logs were
+deleted.
