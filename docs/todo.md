@@ -59,10 +59,9 @@
 
 ## Added when deployment was planned
 
-- Replace the personal access token for the portfolio with a GitHub App. The token expires and
-  a pull request opened with it is authored by the owner, so GitHub sends the owner no
-  notification. An app has no expiring token, and its pull requests come from the app, so the
-  owner is notified when one is ready.
+- Make sure the owner is notified of a new portfolio pull request: watch the repository for
+  pull requests, which works now that the app opens them. Consider an @mention in the
+  pull request text as well.
 - Tell the owner when a pull request is ready or a post needs review, in a way that does not
   put links in a public log.
 - GitHub disables scheduled workflows in a public repository after 60 days without activity,
