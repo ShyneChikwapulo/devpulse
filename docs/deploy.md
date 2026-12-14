@@ -16,7 +16,8 @@ and that does not matter.
 - Code and workflow: this repository. The workflow runs the latest commit of the default branch.
 - Database: a Neon project, reached with a direct connection string, not the pooled one.
 - Secrets, in the repository settings: DEVPULSE_DATABASE_URL, DEVPULSE_GEMINI_API_KEY,
-  DEVPULSE_PORTFOLIO_REPOSITORY and DEVPULSE_PORTFOLIO_TOKEN. They are only given to the two steps that need them.
+  DEVPULSE_PORTFOLIO_REPOSITORY, DEVPULSE_PORTFOLIO_APP_CLIENT_ID and
+  DEVPULSE_PORTFOLIO_APP_PRIVATE_KEY. They are only given to the two steps that need them.
 - Settings that are not secret are in the workflow file. Change them there.
 
 ## Rules for this being a public repository
@@ -43,10 +44,12 @@ To pause it: gh workflow disable tick.yml. To resume: gh workflow enable tick.ym
 
 ## When something goes wrong
 
-- The portfolio token expired. It was made with a 90 day life on 2026-12-09, so look at it
-  around the start of March 2027. An expired token shows as a rejected request that says the
-  token may be wrong, expired or revoked. Make a new one with the same two permissions and
-  store it with gh secret set DEVPULSE_PORTFOLIO_TOKEN.
+- The portfolio app stopped working. Its tokens are made fresh for every run, so nothing
+  expires, but the app can be uninstalled from the portfolio, its private key can be deleted
+  or the permissions can change. The message says which: a refused sign-in names the client
+  id and the key, and a missing installation says the app is not installed on the
+  repository. Generate a new key on the app's page and store it with gh secret set
+  DEVPULSE_PORTFOLIO_APP_PRIVATE_KEY < key.pem.
 - The Gemini key was revoked or the daily limit was reached. A limit makes jobs wait and try
   again, and posts stay received until Gemini answers.
 - Neon ran out of its free compute hours. Its compute stops until the next month. Lower the

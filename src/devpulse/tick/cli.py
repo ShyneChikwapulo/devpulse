@@ -19,6 +19,7 @@ from devpulse.jobs.run import build_worker
 from devpulse.jobs.settings import WorkerSettings
 from devpulse.poll.history import GitHubHistory
 from devpulse.poll.runner import poll_repository
+from devpulse.publish.auth import AuthConfigError, build_token_source
 from devpulse.publish.github import PortfolioRepository
 from devpulse.publish.settings import PublishSettings
 from devpulse.render.png import Rasterizer, get_rasterizer
@@ -78,14 +79,17 @@ def main(
         return 2
     sessions = session_factory(create_db_engine(worker_settings.database_url.get_secret_value()))
     repository: PortfolioRepository | None = None
-    if publish_settings.portfolio_repository and publish_settings.portfolio_token:
+    try:
+        portfolio_source = build_token_source(publish_settings, http_client=http_client)
+    except AuthConfigError as error:
+        print(f"configuration error: {error}", file=sys.stderr)
+        return 2
+    if publish_settings.portfolio_repository and portfolio_source is not None:
         repository = PortfolioRepository(
-            publish_settings.portfolio_repository,
-            publish_settings.portfolio_token.get_secret_value(),
-            client=http_client,
+            publish_settings.portfolio_repository, portfolio_source, client=http_client
         )
     else:
-        logger.warning("no portfolio repository or token is set, so nothing will be published")
+        logger.warning("no portfolio repository or credentials are set, so nothing is published")
     zone = publish_settings.zone()
     config = TickConfig(
         owner_id=publish_settings.owner_id,

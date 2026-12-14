@@ -14,10 +14,12 @@ from devpulse.publish.errors import (
     PublishUnavailable,
 )
 from devpulse.publish.model import PlannedCommit, PullRequest
+from devpulse.publish.tokens import StaticToken, TokenSource
 
 DEFAULT_API_URL = "https://api.github.com"
 API_VERSION = "2022-11-28"
 MAX_MESSAGE_CHARS = 300
+MAX_READ_CHARS = 2000
 FILE_MODE = "100644"
 _REPOSITORY = re.compile(r"^[\w.-]+/[\w.-]+$")
 
@@ -68,7 +70,7 @@ class PortfolioRepository:
     def __init__(
         self,
         repository: str,
-        token: str,
+        token: str | TokenSource,
         *,
         client: httpx.Client | None = None,
         api_url: str = DEFAULT_API_URL,
@@ -77,10 +79,14 @@ class PortfolioRepository:
     ) -> None:
         if _REPOSITORY.match(repository) is None:
             raise ValueError("the repository must look like owner/name")
-        if not token:
-            raise ValueError("a GitHub token is required")
+        if isinstance(token, str):
+            if not token:
+                raise ValueError("a GitHub token is required")
+            source: TokenSource = StaticToken(token)
+        else:
+            source = token
         self._owner, self._name = repository.split("/")
-        self._token = token
+        self._source = source
         self._api_url = api_url.rstrip("/")
         self._client = client or httpx.Client(timeout=timeout_seconds)
         self._clock = clock
@@ -88,6 +94,10 @@ class PortfolioRepository:
     @property
     def repository(self) -> str:
         return f"{self._owner}/{self._name}"
+
+    @property
+    def credentials(self) -> str:
+        return self._source.description()
 
     def _path(self, suffix: str) -> str:
         return f"/repos/{self._owner}/{self._name}{suffix}"
@@ -101,7 +111,7 @@ class PortfolioRepository:
         params: dict[str, str] | None = None,
     ) -> httpx.Response:
         headers = {
-            "Authorization": f"Bearer {self._token}",
+            "Authorization": f"Bearer {self._source.token()}",
             "Accept": "application/vnd.github+json",
             "X-GitHub-Api-Version": API_VERSION,
         }
@@ -132,11 +142,11 @@ class PortfolioRepository:
         try:
             body = response.json()
         except ValueError:
-            return response.text[:MAX_MESSAGE_CHARS]
+            return response.text[:MAX_READ_CHARS]
         message = body.get("message") if isinstance(body, dict) else None
         if isinstance(message, str) and message:
-            return message[:MAX_MESSAGE_CHARS]
-        return response.text[:MAX_MESSAGE_CHARS]
+            return message[:MAX_READ_CHARS]
+        return response.text[:MAX_READ_CHARS]
 
     def _retry_after(self, response: httpx.Response) -> float | None:
         value = response.headers.get("retry-after", "").strip()
@@ -150,9 +160,14 @@ class PortfolioRepository:
     def _error_for(self, response: httpx.Response) -> PublishError:
         status = response.status_code
         detail = self._message(response)
+        for secret in self._source.secrets():
+            detail = detail.replace(secret, "[token]")
+        detail = detail[:MAX_MESSAGE_CHARS]
         needs = response.headers.get("x-accepted-github-permissions", "").strip()
         hint = f" (this endpoint needs: {needs})" if needs else ""
-        text = f"GitHub returned {status}: {detail}{hint}".replace(self._token, "[token]")
+        text = f"GitHub returned {status}: {detail}{hint}"
+        for secret in self._source.secrets():
+            text = text.replace(secret, "[token]")
         limited = response.headers.get("x-ratelimit-remaining") == "0" or (
             "rate limit" in detail.lower()
         )

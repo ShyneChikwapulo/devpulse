@@ -15,6 +15,7 @@ DEFAULT_MODEL = "gemini-3.5-flash"
 DEFAULT_BASE_URL = "https://generativelanguage.googleapis.com/v1beta"
 DEFAULT_TIMEOUT_SECONDS = 90.0
 MAX_MESSAGE_CHARS = 300
+MAX_READ_CHARS = 2000
 
 
 _RETRY_IN = re.compile(r"retry in (?:(\d+)h)?(?:(\d+)m)?(?:(\d+(?:\.\d+)?)s)?", re.IGNORECASE)
@@ -29,14 +30,14 @@ def _error_message(response: httpx.Response) -> str:
     try:
         body = response.json()
     except ValueError:
-        return response.text[:MAX_MESSAGE_CHARS]
+        return response.text[:MAX_READ_CHARS]
     message: object = None
     if isinstance(body, dict):
         error = body.get("error")
         message = error.get("message") if isinstance(error, dict) else body.get("message")
     if isinstance(message, str) and message:
-        return message[:MAX_MESSAGE_CHARS]
-    return response.text[:MAX_MESSAGE_CHARS]
+        return message[:MAX_READ_CHARS]
+    return response.text[:MAX_READ_CHARS]
 
 
 def _retry_after(response: httpx.Response, message: str) -> float | None:
@@ -56,7 +57,8 @@ def _retry_after(response: httpx.Response, message: str) -> float | None:
 
 def _error_for(response: httpx.Response, secret: str) -> ProviderError:
     status = response.status_code
-    message = f"Gemini returned {status}: {_error_message(response)}".replace(secret, "[key]")
+    detail = _error_message(response).replace(secret, "[key]")[:MAX_MESSAGE_CHARS]
+    message = f"Gemini returned {status}: {detail}"
     if status == 429:
         return ProviderRateLimited(message, _retry_after(response, message))
     if status == 408 or status >= 500:

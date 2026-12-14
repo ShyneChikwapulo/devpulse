@@ -33,6 +33,19 @@ class PublishSettings(BaseSettings):
     tick_seconds: int = Field(default=60, ge=5, le=3600)
     analysis_retry_minutes: int = Field(default=30, ge=0, le=1440)
     hide_links: bool = False
+    portfolio_app_client_id: str | None = None
+    portfolio_app_private_key: SecretStr | None = None
+    portfolio_app_private_key_file: str | None = None
+
+    @field_validator(
+        "portfolio_app_client_id",
+        "portfolio_app_private_key",
+        "portfolio_app_private_key_file",
+        mode="before",
+    )
+    @classmethod
+    def blank_app_setting_means_not_set(cls, value: object) -> object:
+        return None if value == "" else value
 
     @field_validator("database_url", "portfolio_token", "portfolio_repository", mode="before")
     @classmethod

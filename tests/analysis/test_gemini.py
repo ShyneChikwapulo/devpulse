@@ -252,3 +252,12 @@ def test_the_header_wins_over_the_message_and_no_hint_means_none() -> None:
     assert rate_limited(REAL_DAILY_LIMIT, {"retry-after": "7"}).retry_after_seconds == 7.0
     assert rate_limited("Too many requests").retry_after_seconds is None
     assert rate_limited("Please retry in a while").retry_after_seconds is None
+
+
+def test_a_key_that_starts_near_the_cut_of_a_long_message_is_still_removed() -> None:
+    body = {"error": {"message": "x" * 290 + KEY}}
+    with pytest.raises(ProviderRejected) as caught:
+        provider_for(respond(400, body)).generate(REQUEST)
+    text = str(caught.value)
+    assert KEY[:8] not in text
+    assert "[key]" in text
