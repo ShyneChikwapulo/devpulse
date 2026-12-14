@@ -9,6 +9,7 @@ from pydantic import ValidationError
 from sqlalchemy.orm import Session, sessionmaker
 
 from devpulse.db.engine import create_db_engine, session_factory
+from devpulse.publish.auth import AuthConfigError, build_token_source
 from devpulse.publish.bundle import build_bundle
 from devpulse.publish.errors import PublishError
 from devpulse.publish.github import PortfolioRepository
@@ -30,14 +31,20 @@ def _sessions(settings: PublishSettings) -> sessionmaker[Session]:
     return session_factory(create_db_engine(settings.database_url.get_secret_value()))
 
 
+MISSING_PORTFOLIO_SETTINGS = (
+    "set DEVPULSE_PORTFOLIO_REPOSITORY and either DEVPULSE_PORTFOLIO_TOKEN or the GitHub App "
+    "settings DEVPULSE_PORTFOLIO_APP_CLIENT_ID and DEVPULSE_PORTFOLIO_APP_PRIVATE_KEY"
+)
+
+
 def _repository(settings: PublishSettings, http_client: httpx.Client | None) -> PortfolioRepository:
-    if settings.portfolio_repository is None or settings.portfolio_token is None:
-        raise ConfigurationError("set DEVPULSE_PORTFOLIO_REPOSITORY and DEVPULSE_PORTFOLIO_TOKEN")
-    return PortfolioRepository(
-        settings.portfolio_repository,
-        settings.portfolio_token.get_secret_value(),
-        client=http_client,
-    )
+    try:
+        source = build_token_source(settings, http_client=http_client)
+    except AuthConfigError as error:
+        raise ConfigurationError(str(error)) from error
+    if settings.portfolio_repository is None or source is None:
+        raise ConfigurationError(MISSING_PORTFOLIO_SETTINGS)
+    return PortfolioRepository(settings.portfolio_repository, source, client=http_client)
 
 
 def _rasterizer(settings: PublishSettings, given: Rasterizer | None) -> Rasterizer:
@@ -79,6 +86,7 @@ def _check(
     repository = _repository(settings, http_client)
     for line in repository.check_access(settings.portfolio_base_branch, write=args.write):
         print(line)
+    print(f"authenticated with {repository.credentials}")
     return 0
 
 
