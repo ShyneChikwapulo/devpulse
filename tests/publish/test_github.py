@@ -280,3 +280,12 @@ def test_a_write_check_names_the_missing_permission() -> None:
     with pytest.raises(PublishRejected, match="needs: contents=write"):
         repo_for(read_only).check_access(BASE, write=True)
     assert list(fake.refs) == [BASE]
+
+
+def test_a_token_that_starts_near_the_cut_of_a_long_message_is_still_removed() -> None:
+    handler = always(401, {"message": "x" * 290 + TOKEN})
+    with pytest.raises(PublishRejected) as caught:
+        repo_for(handler).get_pull_request(1)
+    text = str(caught.value)
+    assert TOKEN[:8] not in text
+    assert "[token]" in text
