@@ -48,6 +48,7 @@ class Run:
         expires: date | None = None,
         write: bool = False,
         public: bool = False,
+        images: int = 1,
         wait: Callable[[str], str] | None = None,
     ) -> None:
         self.seen: list[tuple[str, str]] = []
@@ -58,10 +59,10 @@ class Run:
         )
         self._client = LinkedInClient(TOKEN, "member-1", version="202611", client=http)
         self._http = http
-        self._args = (expires, write, public, wait)
+        self._args = (expires, write, public, wait, images)
 
     def go(self) -> bool:
-        expires, write, public, wait = self._args
+        expires, write, public, wait, images = self._args
 
         def waiting(prompt: str) -> str:
             self.seen.append(("WAIT", ""))
@@ -76,6 +77,7 @@ class Run:
             today=TODAY,
             write=write,
             public=public,
+            images=images,
             say=self.said.append,
             wait=waiting,
         )
@@ -147,3 +149,13 @@ def test_without_a_post_id_nothing_is_deleted_and_the_owner_is_told() -> None:
     assert run.go()
     assert not any(method == "DELETE" for method, _ in run.seen)
     assert any("delete the test post by hand" in line for line in run.said)
+
+
+def test_several_images_make_one_post_with_all_of_them() -> None:
+    run = Run(write=True, images=3)
+    assert run.go()
+    uploads = [item for item in run.seen if item == ("PUT", "/dms-uploads/abc/uploaded-image/0")]
+    assert len(uploads) == 3
+    content = run.bodies[0]["content"]
+    assert isinstance(content, dict)
+    assert "multiImage" in content

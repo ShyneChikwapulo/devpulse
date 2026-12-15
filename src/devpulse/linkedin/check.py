@@ -33,6 +33,7 @@ def run_check(
     today: date,
     write: bool,
     public: bool,
+    images: int = 1,
     say: Callable[[str], None],
     wait: Callable[[str], str],
 ) -> bool:
@@ -51,12 +52,15 @@ def run_check(
     if not write:
         say("nothing was posted. Run check --write to post a test post and remove it again")
         return True
-    image = client.upload_image(sample_card())
-    say("uploaded a test image")
+    uploaded = [
+        LinkedInImage(client.upload_image(sample_card()), f"DevPulse test image {n + 1}")
+        for n in range(images)
+    ]
+    say(f"uploaded {images} test image(s)")
     audience = "everyone" if public else "your connections"
     post = client.create_post(
         escape_text(TEST_TEXT),
-        [LinkedInImage(image, "DevPulse test image")],
+        uploaded,
         visibility="PUBLIC" if public else "CONNECTIONS",
     )
     say(f"created a test post visible to {audience}. Open LinkedIn and check that it reads:")

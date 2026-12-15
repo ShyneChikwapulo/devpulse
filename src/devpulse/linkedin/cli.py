@@ -106,6 +106,7 @@ def _check(
             today=now.astimezone(settings.zone()).date(),
             write=args.write,
             public=args.public,
+            images=args.images,
             say=print,
             wait=input_fn or input,
         )
@@ -192,6 +193,14 @@ def main(
     )
     check.add_argument(
         "--public", action="store_true", help="make the test post public, not connections only"
+    )
+    check.add_argument(
+        "--images",
+        type=int,
+        choices=range(1, 21),
+        metavar="N",
+        default=1,
+        help="how many images the test post carries, 1 to 20",
     )
     commands.add_parser("status", help="show the posts queued for LinkedIn")
     resolve = commands.add_parser("resolve", help="settle a post whose outcome was uncertain")
