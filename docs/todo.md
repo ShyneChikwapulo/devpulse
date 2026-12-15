@@ -34,15 +34,17 @@
   shows an earlier date.
 - The outside trigger sends X-GitHub-Api-Version 2022-11-28, which GitHub marked deprecated on
   10 March 2026 and lists for removal on 10 March 2028. Move to a newer version before then.
+- LinkedIn posts have no hashtags yet.
+- The Linkedin-Version value 202611 is supported for a limited time. Move to a newer one
+  before LinkedIn retires it.
+- LinkedIn image size limits in bytes are not documented and were not tested.
 
 ## Still to build
 
 - Deployment: a GitHub App for the webhook and the solutions repository, a hosted server and
   database, and a scheduled call that wakes the server.
-- LinkedIn publishing, designed in ADR 0023: a delivery row is saved before each call, and an
-  unclear failure is never retried by DevPulse.
 - A place to add your own notes to a caption.
-- Support for LeetSync next to LeetHub, and topics that arrive after the solution commit.
+- Topics that arrive after the solution commit.
 
 ## Added when the hands-off worker was built
 
