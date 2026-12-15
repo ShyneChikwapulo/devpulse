@@ -12,6 +12,8 @@ NAMES = [
     "ACCESS_TOKEN",
     "MEMBER_ID",
     "TOKEN_EXPIRES",
+    "FROM",
+    "LINK_URL",
     "VERSION",
 ]
 
@@ -76,3 +78,11 @@ def test_a_bad_expiry_date_is_rejected(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("DEVPULSE_LINKEDIN_TOKEN_EXPIRES", "soon")
     with pytest.raises(ValidationError):
         read()
+
+
+def test_the_start_date_and_the_link_are_read(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("DEVPULSE_LINKEDIN_FROM", "2026-12-16")
+    monkeypatch.setenv("DEVPULSE_LINKEDIN_LINK_URL", "https://site.example.invalid/feed")
+    settings = read()
+    assert settings.linkedin_from == date(2026, 12, 16)
+    assert settings.linkedin_link_url == "https://site.example.invalid/feed"

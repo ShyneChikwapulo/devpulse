@@ -41,6 +41,8 @@ class PublishSettings(BaseSettings):
     linkedin_access_token: SecretStr | None = None
     linkedin_member_id: str | None = None
     linkedin_token_expires: date | None = None
+    linkedin_from: date | None = None
+    linkedin_link_url: str | None = None
     linkedin_version: str = Field(default="202611", pattern=r"^\d{6}$")
 
     @field_validator(
@@ -59,6 +61,8 @@ class PublishSettings(BaseSettings):
         "linkedin_access_token",
         "linkedin_member_id",
         "linkedin_token_expires",
+        "linkedin_from",
+        "linkedin_link_url",
         mode="before",
     )
     @classmethod
