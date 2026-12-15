@@ -2,7 +2,7 @@ import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 
 import httpx
 
@@ -150,7 +150,9 @@ class LinkedInClient:
         self._check(uploaded, creating=False)
         return urn
 
-    def create_post(self, text: str, images: Sequence[LinkedInImage]) -> str | None:
+    def create_post(
+        self, text: str, images: Sequence[LinkedInImage], *, visibility: str = "PUBLIC"
+    ) -> str | None:
         """Create the post and return its id. Record that this call started before making it.
 
         The text must already be escaped with escape_text. One image makes a single image post,
@@ -161,7 +163,7 @@ class LinkedInClient:
         body: dict[str, Any] = {
             "author": self._author,
             "commentary": text,
-            "visibility": "PUBLIC",
+            "visibility": visibility,
             "distribution": {
                 "feedDistribution": "MAIN_FEED",
                 "targetEntities": [],
@@ -182,3 +184,8 @@ class LinkedInClient:
         self._check(response, creating=True)
         post_id = response.headers.get("x-restli-id")
         return str(post_id) if post_id else None
+
+    def delete_post(self, urn: str) -> None:
+        """Delete a post. Deleting one that is already gone also succeeds."""
+        response = self._send("DELETE", f"{self._base}/rest/posts/{quote(urn, safe='')}")
+        self._check(response, creating=False)

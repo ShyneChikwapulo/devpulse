@@ -207,3 +207,33 @@ def test_the_text_is_escaped_for_littles_text_format() -> None:
     assert escape_text("a\\b") == "a\\\\b"
     reserved = "|{}@[]()<>#\\*_~"
     assert escape_text(reserved) == "".join("\\" + character for character in reserved)
+
+
+def test_a_post_is_deleted_by_its_encoded_id() -> None:
+    seen: list[httpx.Request] = []
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return httpx.Response(204)
+
+    make_client(handle).delete_post("urn:li:share:99")
+    assert seen[0].method == "DELETE"
+    assert seen[0].url.raw_path.decode().endswith("/rest/posts/urn%3Ali%3Ashare%3A99")
+    assert seen[0].headers["linkedin-version"] == "202611"
+
+
+@pytest.mark.parametrize(("status", "expected"), [(500, TryLater), (403, Refused)])
+def test_a_failed_delete_is_sorted_like_other_errors(
+    status: int, expected: type[Exception]
+) -> None:
+    def handle(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(status)
+
+    with pytest.raises(expected):
+        make_client(handle).delete_post("urn:li:share:99")
+
+
+def test_who_may_see_a_post_can_be_chosen() -> None:
+    seen: list[httpx.Request] = []
+    make_client(post_handler(seen)).create_post("hello", [], visibility="CONNECTIONS")
+    assert json.loads(seen[0].content)["visibility"] == "CONNECTIONS"
