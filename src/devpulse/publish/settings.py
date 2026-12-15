@@ -1,4 +1,4 @@
-from datetime import time
+from datetime import date, time
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import Field, SecretStr, field_validator
@@ -36,6 +36,12 @@ class PublishSettings(BaseSettings):
     portfolio_app_client_id: str | None = None
     portfolio_app_private_key: SecretStr | None = None
     portfolio_app_private_key_file: str | None = None
+    linkedin_client_id: str | None = None
+    linkedin_client_secret: SecretStr | None = None
+    linkedin_access_token: SecretStr | None = None
+    linkedin_member_id: str | None = None
+    linkedin_token_expires: date | None = None
+    linkedin_version: str = Field(default="202611", pattern=r"^\d{6}$")
 
     @field_validator(
         "portfolio_app_client_id",
@@ -45,6 +51,18 @@ class PublishSettings(BaseSettings):
     )
     @classmethod
     def blank_app_setting_means_not_set(cls, value: object) -> object:
+        return None if value == "" else value
+
+    @field_validator(
+        "linkedin_client_id",
+        "linkedin_client_secret",
+        "linkedin_access_token",
+        "linkedin_member_id",
+        "linkedin_token_expires",
+        mode="before",
+    )
+    @classmethod
+    def blank_linkedin_setting_means_not_set(cls, value: object) -> object:
         return None if value == "" else value
 
     @field_validator("database_url", "portfolio_token", "portfolio_repository", mode="before")
