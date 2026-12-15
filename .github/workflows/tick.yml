@@ -31,8 +31,8 @@ jobs:
       DEVPULSE_CHROME_NO_SANDBOX: "1"
       DEVPULSE_HIDE_LINKS: "true"
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v5
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
         with:
           enable-cache: true
       - name: Install
