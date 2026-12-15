@@ -32,6 +32,8 @@
   when its secret is missing.
 - A post's date is the time its pull request was opened, so a pull request merged much later
   shows an earlier date.
+- The outside trigger sends X-GitHub-Api-Version 2022-11-28, which GitHub marked deprecated on
+  10 March 2026 and lists for removal on 10 March 2028. Move to a newer version before then.
 
 ## Still to build
 
@@ -65,5 +67,6 @@
 - Tell the owner when a pull request is ready or a post needs review, in a way that does not
   put links in a public log.
 - GitHub disables scheduled workflows in a public repository after 60 days without activity,
-  so a keep-alive is needed. Scheduled runs are best effort, so if they prove unreliable, call
-  the workflow from a free external scheduler instead.
+  so a keep-alive is needed. Scheduled runs are best effort, and an outside scheduler now also
+  starts the workflow (ADR 0022). Whether a run started that way counts as activity for the 60
+  day rule has not been checked, so the keep-alive stays on this list.

@@ -5,11 +5,16 @@ database. Nothing runs on a personal machine.
 
 ## What runs
 
-Every half hour, at 7 and 37 minutes past, one job checks out the code, installs it, brings the
+Every half hour, one job checks out the code, installs it, brings the
 database up to date and runs the tick once. The tick follows the solutions repository, analyses
 new posts, approves clean ones, records merged and closed pull requests and, from the publish
 time until midnight, opens the day's pull request on the portfolio. GitHub may start a run late,
 and that does not matter.
+
+Two things start the job. GitHub's own schedule, at 7 and 37 minutes past, is best effort and
+ran only about every 14 to 16 hours when it was measured. An outside scheduler, cron-job.org,
+therefore calls the workflow's dispatch endpoint at 12 and 42 minutes past. Runs wait for each
+other and do not overlap, so both can stay.
 
 ## Where things live
 
@@ -26,6 +31,25 @@ The logs are public. The tick prints counts and post numbers only. With DEVPULSE
 every line and log message, tracebacks included, has links, the portfolio's name and the
 database's host and password replaced. GitHub also masks the secret values themselves. Never
 add a step that prints the environment. A test checks the workflow for this.
+
+## The outside trigger
+
+cron-job.org sends a POST to
+https://api.github.com/repos/ShyneChikwapulo/devpulse/actions/workflows/tick.yml/dispatches
+with the body {"ref":"main"} at 12 and 42 minutes past every hour. The headers are
+Authorization: Bearer with the token, Accept: application/vnd.github+json,
+X-GitHub-Api-Version: 2022-11-28 and Content-Type: application/json.
+
+The token is a fine-grained personal token called devpulse-trigger. It is limited to this
+repository and has only Actions read and write, so it can start and disable workflows here
+and nothing else. It lives in the job at cron-job.org and not in this repository. It expires
+on 14 March 2027. Around 7 March, create a new one with the same settings and put it in the
+job's Authorization header.
+
+To check it, press Test run at cron-job.org and expect 204, or look for runs of the kind
+workflow_dispatch at about 12 and 42 minutes past:
+
+    gh run list --workflow tick.yml --limit 6 --json event,conclusion,createdAt
 
 ## Do not run the tick on a laptop
 
@@ -54,6 +78,11 @@ To pause it: gh workflow disable tick.yml. To resume: gh workflow enable tick.ym
   again, and posts stay received until Gemini answers.
 - Neon ran out of its free compute hours. Its compute stops until the next month. Lower the
   schedule to once an hour, or move to a paid plan.
+- The outside trigger stopped. Runs of the kind workflow_dispatch no longer appear at about 12
+  and 42 minutes past. Most likely the token expired or the job was switched off at
+  cron-job.org, which sends an email when a call fails. Create a new token with only Actions
+  read and write on this repository, put it in the job's Authorization header and enable the
+  job again.
 - The schedule stopped. GitHub disables scheduled workflows in a public repository after 60 days
   without activity. Re-enable it with gh workflow enable tick.yml, and push something now and
   then.
