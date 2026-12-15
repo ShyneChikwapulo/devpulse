@@ -39,7 +39,8 @@
 
 - Deployment: a GitHub App for the webhook and the solutions repository, a hosted server and
   database, and a scheduled call that wakes the server.
-- LinkedIn publishing, with an idempotency key stored before each call.
+- LinkedIn publishing, designed in ADR 0023: a delivery row is saved before each call, and an
+  unclear failure is never retried by DevPulse.
 - A place to add your own notes to a caption.
 - Support for LeetSync next to LeetHub, and topics that arrive after the solution commit.
 
