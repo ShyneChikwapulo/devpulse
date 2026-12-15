@@ -48,6 +48,7 @@ def run_tick(
     rasterizer: Rasterizer,
     now: datetime,
     poll: Callable[[datetime], tuple[str, ...]] | None = None,
+    linkedin: Callable[[datetime], tuple[str, ...]] | None = None,
 ) -> tuple[str, ...]:
     """Do everything that is due, once. It keeps no state, so any scheduler can call it.
 
@@ -134,6 +135,10 @@ def run_tick(
         if poll is not None:
             lines.extend(poll(now))
 
+    def linkedin_stage() -> None:
+        if linkedin is not None:
+            lines.extend(linkedin(now))
+
     stage("polling for new solutions", poll_stage)
     if config.queue_analysis:
         stage("queueing analysis", queue)
@@ -142,6 +147,7 @@ def run_tick(
         stage("approving posts", approve)
     stage("syncing pull requests", sync)
     stage("publishing", publish)
+    stage("posting to LinkedIn", linkedin_stage)
     return tuple(lines)
 
 
