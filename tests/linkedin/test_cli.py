@@ -62,3 +62,26 @@ def test_a_failed_sign_in_exits_with_one_and_saves_nothing(
     assert code == 1
     assert "not ignored by git" in capsys.readouterr().err
     assert not path.exists()
+
+
+def check_handler(request: httpx.Request) -> httpx.Response:
+    return httpx.Response(200, json={"sub": "member-123"})
+
+
+def test_check_needs_a_token_and_a_member_id(capsys: pytest.CaptureFixture[str]) -> None:
+    assert main(["check"], now=NOW) == 2
+    assert "DEVPULSE_LINKEDIN_ACCESS_TOKEN" in capsys.readouterr().err
+
+
+def test_check_confirms_the_token_without_posting(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setenv("DEVPULSE_LINKEDIN_ACCESS_TOKEN", ACCESS)
+    monkeypatch.setenv("DEVPULSE_LINKEDIN_MEMBER_ID", "member-123")
+    client = httpx.Client(transport=httpx.MockTransport(check_handler))
+    code = main(["check"], http_client=client, now=NOW)
+    out = capsys.readouterr().out
+    assert code == 0
+    assert "belongs to the configured member" in out
+    assert "nothing was posted" in out
+    assert ACCESS not in out
