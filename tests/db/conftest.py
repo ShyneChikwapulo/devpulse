@@ -41,7 +41,7 @@ def sessions(engine: Engine) -> sessionmaker[Session]:
         connection.execute(
             text(
                 "TRUNCATE webhook_deliveries, jobs, posts, analyses, "
-                "publications, publication_posts, repository_cursors"
+                "publications, publication_posts, repository_cursors, linkedin_deliveries"
             )
         )
     return session_factory(engine)

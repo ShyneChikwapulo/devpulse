@@ -226,3 +226,51 @@ class RepositoryCursor(Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
+
+
+class DeliveryStatus(StrEnum):
+    PENDING = "pending"
+    SENDING = "sending"
+    SENT = "sent"
+    UNCERTAIN = "uncertain"
+    FAILED = "failed"
+
+
+_DELIVERY_STATUSES = ", ".join(f"'{status.value}'" for status in DeliveryStatus)
+
+
+class LinkedInDelivery(Base):
+    """One post going to LinkedIn. It is saved before anything is sent, one row per post."""
+
+    __tablename__ = "linkedin_deliveries"
+    __table_args__ = (
+        UniqueConstraint("owner_id", "post_id", name="uq_linkedin_deliveries_post"),
+        Index("ix_linkedin_deliveries_owner_status", "owner_id", "status"),
+        CheckConstraint(f"status in ({_DELIVERY_STATUSES})", name="ck_linkedin_deliveries_status"),
+        CheckConstraint("attempts >= 0", name="ck_linkedin_deliveries_attempts"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    owner_id: Mapped[str] = mapped_column(Text, nullable=False)
+    post_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("posts.id", ondelete="CASCADE"), nullable=False
+    )
+    publication_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("publications.id", ondelete="CASCADE"), nullable=False
+    )
+    status: Mapped[str] = mapped_column(
+        Text, nullable=False, server_default=DeliveryStatus.PENDING.value
+    )
+    attempts: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("0"))
+    create_started_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    post_urn: Mapped[str | None] = mapped_column(Text, nullable=True)
+    last_error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
