@@ -30,6 +30,8 @@ jobs:
       DEVPULSE_RASTERIZER: chrome
       DEVPULSE_CHROME_NO_SANDBOX: "1"
       DEVPULSE_HIDE_LINKS: "true"
+      DEVPULSE_LINKEDIN_FROM: "2026-12-16"
+      DEVPULSE_LINKEDIN_LINK_URL: https://shine-chikwapulo.netlify.app/feed
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v10.4.2
@@ -49,4 +51,7 @@ jobs:
           DEVPULSE_PORTFOLIO_APP_PRIVATE_KEY: ${{ secrets.DEVPULSE_PORTFOLIO_APP_PRIVATE_KEY }}
           DEVPULSE_PORTFOLIO_REPOSITORY: ${{ secrets.DEVPULSE_PORTFOLIO_REPOSITORY }}
           DEVPULSE_GITHUB_TOKEN: ${{ github.token }}
+          DEVPULSE_LINKEDIN_ACCESS_TOKEN: ${{ secrets.DEVPULSE_LINKEDIN_ACCESS_TOKEN }}
+          DEVPULSE_LINKEDIN_MEMBER_ID: ${{ secrets.DEVPULSE_LINKEDIN_MEMBER_ID }}
+          DEVPULSE_LINKEDIN_TOKEN_EXPIRES: ${{ vars.DEVPULSE_LINKEDIN_TOKEN_EXPIRES }}
         run: uv run --no-sync python -m devpulse.tick --once

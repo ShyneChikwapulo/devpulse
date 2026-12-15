@@ -4,7 +4,7 @@ import signal
 import sys
 import threading
 from collections.abc import Callable, Sequence
-from datetime import datetime, timedelta
+from datetime import datetime, time, timedelta
 from types import FrameType
 
 import httpx
@@ -17,6 +17,8 @@ from devpulse.db.engine import create_db_engine, session_factory
 from devpulse.jobs.handlers import ReaderFactory
 from devpulse.jobs.run import build_worker
 from devpulse.jobs.settings import WorkerSettings
+from devpulse.linkedin.config import LinkedInConfigError, build_linkedin
+from devpulse.linkedin.service import run_linkedin, token_check
 from devpulse.poll.history import GitHubHistory
 from devpulse.poll.runner import poll_repository
 from devpulse.publish.auth import AuthConfigError, build_token_source
@@ -44,6 +46,7 @@ def main(
     rasterizer: Rasterizer | None = None,
     http_client: httpx.Client | None = None,
     history_client: httpx.Client | None = None,
+    linkedin_http_client: httpx.Client | None = None,
     now: datetime | None = None,
 ) -> int:
     parser = argparse.ArgumentParser(prog="devpulse.tick", description="Run DevPulse hands-off.")
@@ -57,9 +60,18 @@ def main(
     except ValidationError as error:
         print(f"configuration error: {error}", file=sys.stderr)
         return 2
+    linkedin_token = (
+        publish_settings.linkedin_access_token.get_secret_value()
+        if publish_settings.linkedin_access_token
+        else ""
+    )
     redactor = Redactor(
         enabled=publish_settings.hide_links,
-        hidden=[publish_settings.portfolio_repository or "", *database_names(worker_settings)],
+        hidden=[
+            publish_settings.portfolio_repository or "",
+            linkedin_token,
+            *database_names(worker_settings),
+        ],
     )
     install_log_redaction(redactor)
     try:
@@ -90,6 +102,11 @@ def main(
         )
     else:
         logger.warning("no portfolio repository or credentials are set, so nothing is published")
+    try:
+        linkedin_client = build_linkedin(publish_settings, client=linkedin_http_client)
+    except LinkedInConfigError as error:
+        print(f"configuration error: {error}", file=sys.stderr)
+        return 2
     zone = publish_settings.zone()
     config = TickConfig(
         owner_id=publish_settings.owner_id,
@@ -129,6 +146,30 @@ def main(
 
         poll = read_new_commits
 
+    linkedin: Callable[[datetime], tuple[str, ...]] | None = None
+    if linkedin_client is not None and publish_settings.linkedin_from is not None:
+        sending = linkedin_client
+        since = datetime.combine(publish_settings.linkedin_from, time.min, tzinfo=zone)
+
+        def post_to_linkedin(moment: datetime) -> tuple[str, ...]:
+            warning, usable = token_check(
+                publish_settings.linkedin_token_expires, moment.astimezone(zone).date()
+            )
+            lines = [warning] if warning else []
+            if usable:
+                lines += run_linkedin(
+                    sessions,
+                    sending,
+                    used_rasterizer,
+                    owner_id=config.owner_id,
+                    link_url=publish_settings.linkedin_link_url,
+                    since=since,
+                    now=moment,
+                )
+            return tuple(lines)
+
+        linkedin = post_to_linkedin
+
     def tick() -> tuple[str, ...]:
         return run_tick(
             worker,
@@ -137,6 +178,7 @@ def main(
             repository=repository,
             rasterizer=used_rasterizer,
             poll=poll,
+            linkedin=linkedin,
             now=now or datetime.now(zone),
         )
 

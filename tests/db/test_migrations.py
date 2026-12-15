@@ -235,3 +235,44 @@ def test_the_cursors_migration_can_be_reversed_on_its_own(
     finally:
         upgrade(database_url)
     assert "repository_cursors" in inspect(engine).get_table_names()
+
+
+def test_the_deliveries_migration_creates_the_table(engine: Engine) -> None:
+    inspector = inspect(engine)
+    columns = {column["name"]: column for column in inspector.get_columns("linkedin_deliveries")}
+    assert set(columns) == {
+        "id",
+        "owner_id",
+        "post_id",
+        "publication_id",
+        "status",
+        "attempts",
+        "create_started_at",
+        "sent_at",
+        "post_urn",
+        "last_error",
+        "created_at",
+        "updated_at",
+    }
+    for name in ("create_started_at", "sent_at", "post_urn", "last_error"):
+        assert columns[name]["nullable"]
+    assert not columns["status"]["nullable"]
+    keys = inspector.get_foreign_keys("linkedin_deliveries")
+    assert sorted(key["referred_table"] for key in keys) == ["posts", "publications"]
+    uniques = [
+        item["column_names"] for item in inspector.get_unique_constraints("linkedin_deliveries")
+    ]
+    assert ["owner_id", "post_id"] in uniques
+
+
+def test_the_deliveries_migration_can_be_reversed_on_its_own(
+    engine: Engine, database_url: str
+) -> None:
+    downgrade(database_url, "0007")
+    try:
+        names = inspect(engine).get_table_names()
+        assert "linkedin_deliveries" not in names
+        assert "repository_cursors" in names
+    finally:
+        upgrade(database_url)
+    assert "linkedin_deliveries" in inspect(engine).get_table_names()

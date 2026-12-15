@@ -12,6 +12,8 @@ ALLOWED_SECRETS = {
     "DEVPULSE_PORTFOLIO_REPOSITORY",
     "DEVPULSE_PORTFOLIO_APP_CLIENT_ID",
     "DEVPULSE_PORTFOLIO_APP_PRIVATE_KEY",
+    "DEVPULSE_LINKEDIN_ACCESS_TOKEN",
+    "DEVPULSE_LINKEDIN_MEMBER_ID",
 }
 PUBLIC_SETTINGS = {
     "DEVPULSE_OWNER_ID",
@@ -25,6 +27,8 @@ PUBLIC_SETTINGS = {
     "DEVPULSE_RASTERIZER",
     "DEVPULSE_CHROME_NO_SANDBOX",
     "DEVPULSE_HIDE_LINKS",
+    "DEVPULSE_LINKEDIN_FROM",
+    "DEVPULSE_LINKEDIN_LINK_URL",
 }
 
 
@@ -96,6 +100,11 @@ def test_secrets_are_only_given_to_the_steps_that_need_them() -> None:
 def test_only_known_secrets_are_used() -> None:
     used = set(re.findall(r"secrets\.([A-Za-z0-9_]+)", source()))
     assert used == ALLOWED_SECRETS
+
+
+def test_only_the_token_expiry_is_read_from_a_variable() -> None:
+    used = set(re.findall(r"vars\.([A-Za-z0-9_]+)", source()))
+    assert used == {"DEVPULSE_LINKEDIN_TOKEN_EXPIRES"}
 
 
 def test_the_log_of_a_public_repository_hides_links_and_names() -> None:

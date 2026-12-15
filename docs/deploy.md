@@ -51,6 +51,46 @@ workflow_dispatch at about 12 and 42 minutes past:
 
     gh run list --workflow tick.yml --limit 6 --json event,conclusion,createdAt
 
+## LinkedIn
+
+After each tick publishes, posts whose portfolio pull request was merged are posted to the
+owner's LinkedIn profile (ADR 0023). The settings:
+
+- Secrets DEVPULSE_LINKEDIN_ACCESS_TOKEN and DEVPULSE_LINKEDIN_MEMBER_ID, and the repository
+  variable DEVPULSE_LINKEDIN_TOKEN_EXPIRES.
+- DEVPULSE_LINKEDIN_FROM and DEVPULSE_LINKEDIN_LINK_URL are written in the workflow file. Posts
+  that went live before the start date are never posted.
+- Without the token secret, LinkedIn is off.
+
+The access token lasts 60 days and cannot be refreshed by a program, so sign in again about every
+60 days. The tick warns in its log 14 days before the expiry and sends nothing after it. On the
+owner's machine, with the client id and client secret in .env:
+
+uv run python -m devpulse.linkedin login
+uv run python -m devpulse.linkedin check
+sed -n 's/^DEVPULSE_LINKEDIN_ACCESS_TOKEN=//p' .env | tr -d ""'" | gh secret set DEVPULSE_LINKEDIN_ACCESS_TOKEN
+sed -n 's/^DEVPULSE_LINKEDIN_TOKEN_EXPIRES=//p' .env | tr -d ""'" | gh variable set DEVPULSE_LINKEDIN_TOKEN_EXPIRES
+
+
+
+The member id stays the same, so it does not need to be set again.
+
+Other commands, all run as python -m devpulse.linkedin:
+
+- check --write posts a test post for connections only, waits, and deletes it. Add --images N to
+  test a post with several images.
+- status lists the queued posts, and the reason for each one that has not been sent. It needs
+  DEVPULSE_DATABASE_URL.
+- resolve POST_ID --sent or --retry settles a post whose state is uncertain.
+
+What the states mean:
+
+- uncertain: the request was sent but the answer was lost, so the post may or may not be on
+  LinkedIn. Look at the profile, then record what you saw with resolve.
+- failed: LinkedIn refused the post. status shows the reason. DevPulse does not retry it.
+- pending: waiting for a later tick, for example after a rejected token. Sign in again if the
+  token is the cause.
+
 ## Do not run the tick on a laptop
 
 Neon is the real database. A tick run elsewhere against another database would open a second
