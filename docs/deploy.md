@@ -51,6 +51,17 @@ workflow_dispatch at about 12 and 42 minutes past:
 
     gh run list --workflow tick.yml --limit 6 --json event,conclusion,createdAt
 
+## Review notifications
+
+When a post needs a human look, for example because its caption broke a rule, the tick opens an
+issue called "DevPulse: post N needs review" in this repository, and GitHub notifies the owner by
+mentioning them. It never opens a second issue for the same post, even after the first one is
+closed. The issue holds only the post number and its public title, because this repository is
+public. Deal with the post with the review commands, then close the issue.
+
+The workflow gives the tick the permission to open issues and passes the repository name in
+DEVPULSE_NOTIFY_REPOSITORY. Without that setting, or without the GitHub token, nothing is opened.
+
 ## LinkedIn
 
 After each tick publishes, posts whose portfolio pull request was merged are posted to the
