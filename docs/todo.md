@@ -2,10 +2,9 @@
 
 ## After the full scope is done
 
-- Redesign the post card images so they look even better and are more personal. This was asked
-  for once the rest of the scope works. Ideas collected so far:
-  - balanced title wrapping, so a long title does not leave one word alone
-  - GitHub and language icons
+- Keep improving the post card images. The lighter beige theme, the owner's name next to the
+  profile photo and the signature character are done. Ideas still open:
+  - language icons
   - small motifs for the technique, such as a hash map or a sliding window
   - themes by difficulty
   - an option to leave comments out of the code

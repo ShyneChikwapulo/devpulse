@@ -16,11 +16,11 @@ class Theme:
 
 REFERENCE = Theme(
     name="reference",
-    background="#ffe58f",
-    grid_line="#bca56b",
+    background="#f6f0e0",
+    grid_line="#e5dbc0",
     ink="#1a1a2e",
-    panel="#0d1021",
-    panel_outline="#f5e03a",
+    panel="#0f1020",
+    panel_outline="#0f1020",
     code_colors={
         "plain": "#f2f2f2",
         "keyword": "#e8e58a",

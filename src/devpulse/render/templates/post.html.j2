@@ -32,7 +32,7 @@ body {
 header { padding: 48px 90px 0; }
 .plate {
   width: max-content;
-  max-width: 900px;
+  max-width: 704px;
   padding: 20px 28px;
   background: {{ theme.background }};
   border: 2px solid {{ theme.ink }};
@@ -46,6 +46,7 @@ h1 {
   line-height: 1.15;
   font-weight: 700;
   overflow-wrap: anywhere;
+  text-wrap: balance;
 }
 .chips { display: flex; gap: 12px; margin-top: 14px; }
 .chip {
@@ -59,7 +60,18 @@ h1 {
 {% if difficulty %}.chip.difficulty { background: {{ difficulty_color }}; color: {{ theme.ink }}; }
 {% endif %}
 main { flex: 1; display: flex; align-items: center; justify-content: center; padding: 0 90px; }
+.stage { position: relative; width: 900px; }
+.character {
+  position: absolute;
+  right: 48px;
+  bottom: calc(100% - 10px);
+  height: 210px;
+  width: auto;
+  z-index: 0;
+}
 .panel {
+  position: relative;
+  z-index: 1;
   width: 900px;
   padding: 36px 44px 44px;
   border: 2px solid {{ theme.panel_outline }};
@@ -84,7 +96,17 @@ main { flex: 1; display: flex; align-items: center; justify-content: center; pad
 {% for kind, color in theme.code_colors.items() %}.k-{{ kind }} { color: {{ color }}; }
 {% endfor %}
 .nolig { font-variant-ligatures: none; font-feature-settings: "calt" 0, "liga" 0; }
-footer { padding: 12px 90px 48px; font-size: 22px; line-height: 1.2; }
+footer { display: flex; align-items: center; gap: 20px; padding: 8px 90px 40px; }
+.avatar {
+  flex: none;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  border: 3px solid {{ theme.ink }};
+  object-fit: cover;
+  background: {{ theme.background }};
+}
+.name { font-size: 28px; line-height: 1.2; font-weight: 700; }
 </style>
 </head>
 <body>
@@ -96,6 +118,8 @@ footer { padding: 12px 90px 48px; font-size: 22px; line-height: 1.2; }
 </div>
 </header>
 <main>
+<div class="stage">
+<img class="character" src="{{ character_uri }}" alt="">
 <div class="panel">
 <div class="dots"><span></span><span></span><span></span></div>
 <div class="code">
@@ -104,24 +128,32 @@ footer { padding: 12px 90px 48px; font-size: 22px; line-height: 1.2; }
 {%- endfor -%}
 </div>
 </div>
+</div>
 </main>
-<footer>github.com/{{ handle }}</footer>
+<footer><img class="avatar" src="{{ avatar_uri }}" alt=""><span class="name">{{ name }}</span></footer>
 <script>
 Promise.all([
   document.fonts.load('400 20px "Fira Code"'),
-  document.fonts.load('700 20px "Fira Code"')
+  document.fonts.load('700 20px "Fira Code"'),
+  document.querySelector('.character').decode(),
+  document.querySelector('.avatar').decode()
 ]).then(function (results) {
   var root = document.documentElement;
-  var loaded = results.every(function (faces) { return faces.length > 0; });
+  var loaded = results[0].length > 0 && results[1].length > 0;
   root.setAttribute('data-fonts', loaded ? 'loaded' : 'missing');
   var header = document.querySelector('header').getBoundingClientRect();
   var footer = document.querySelector('footer').getBoundingClientRect();
   var panel = document.querySelector('.panel').getBoundingClientRect();
   var code = document.querySelector('.code');
+  var plate = document.querySelector('.plate').getBoundingClientRect();
+  var figure = document.querySelector('.character').getBoundingClientRect();
+  var clear = plate.right <= figure.left || plate.bottom <= figure.top;
   var fits = panel.top >= header.bottom
     && panel.bottom <= footer.top
     && code.scrollWidth <= code.clientWidth + 1
-    && document.body.scrollHeight <= {{ canvas_height }};
+    && document.body.scrollHeight <= {{ canvas_height }}
+    && figure.top >= 0
+    && clear;
   root.setAttribute('data-layout', fits ? 'ok' : 'overflow');
 });
 </script>
