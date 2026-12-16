@@ -47,8 +47,13 @@ def test_a_divide_assign_is_kept_but_drawn_without_a_ligature(make_event: MakeEv
     assert 'nolig">/=</span>' in html
 
 
-def test_titles_up_to_40_characters_fit_on_one_line() -> None:
-    for length in range(1, 41):
+def test_titles_up_to_30_characters_fit_on_one_line() -> None:
+    for length in range(1, 31):
         size = title_font_px("x" * length)
         per_line = int(TITLE_LINE_WIDTH_PX // (CHAR_WIDTH_EM * size))
         assert length <= per_line, length
+
+
+def test_the_layout_check_covers_the_character(make_event: MakeEvent) -> None:
+    html = render_html(make_event())
+    assert "querySelector('.character')" in html

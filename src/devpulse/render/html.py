@@ -15,13 +15,14 @@ from devpulse.render.theme import REFERENCE, Theme
 
 _PACKAGE = Path(__file__).parent
 _FONT_DIR = _PACKAGE / "assets" / "fonts"
+_IMAGE_DIR = _PACKAGE / "assets" / "images"
 _ENVIRONMENT = Environment(
     loader=FileSystemLoader(_PACKAGE / "templates"),
     autoescape=True,
     undefined=StrictUndefined,
 )
 
-TITLE_LINE_WIDTH_PX = 840
+TITLE_LINE_WIDTH_PX = 644
 
 LANGUAGE_LABELS = {
     "c": "C",
@@ -44,7 +45,7 @@ LANGUAGE_LABELS = {
 
 @dataclass(frozen=True)
 class Branding:
-    handle: str = "ShyneChikwapulo"
+    name: str = "Shine Chikwapulo"
 
 
 @cache
@@ -53,16 +54,26 @@ def _font_uri(file_name: str) -> str:
     return f"data:font/woff2;base64,{encoded}"
 
 
+@cache
+def _image_uri(file_name: str) -> str:
+    encoded = base64.b64encode((_IMAGE_DIR / file_name).read_bytes()).decode("ascii")
+    return f"data:image/png;base64,{encoded}"
+
+
 def title_font_px(title: str) -> int:
-    """Pick a title size that keeps titles of up to 80 characters within two lines."""
+    """Pick a title size: one line up to 30 characters, at most two lines up to 80."""
     length = len(title)
-    if length <= 26:
+    if length <= 20:
         return 52
-    if length <= 29:
+    if length <= 22:
         return 46
-    if length <= 34:
+    if length <= 26:
         return 40
-    return 34
+    if length <= 60:
+        return 34
+    if length <= 68:
+        return 30
+    return 24
 
 
 def render_cards(
@@ -101,7 +112,9 @@ def render_cards(
                 lines=lines[start:end],
                 layout=plan.layout,
                 theme=theme,
-                handle=branding.handle,
+                name=branding.name,
+                character_uri=_image_uri("character.png"),
+                avatar_uri=_image_uri("avatar.png"),
                 canvas_width=WIDTH_PX,
                 canvas_height=HEIGHT_PX,
                 font_regular_uri=_font_uri("FiraCode-Regular.woff2"),

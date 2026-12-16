@@ -71,7 +71,7 @@ def test_the_card_carries_the_metadata(make_event: MakeEvent) -> None:
     assert "LeetCode #1" in html
     assert "Easy" in html
     assert "C#" in html
-    assert "github.com/ShyneChikwapulo" in html
+    assert "Shine Chikwapulo" in html
     assert "data:font/woff2;base64," in html
 
 
@@ -94,3 +94,14 @@ def test_the_card_reports_when_its_font_has_loaded(make_event: MakeEvent) -> Non
     html = render_html(make_event())
     assert "document.fonts.load" in html
     assert 'data-fonts="loaded"' not in html
+
+
+def test_the_footer_shows_the_name_and_not_the_github_address(make_event: MakeEvent) -> None:
+    html = render_html(make_event())
+    assert "Shine Chikwapulo" in html
+    assert "github.com/" not in html
+
+
+def test_the_character_and_the_photo_are_embedded(make_event: MakeEvent) -> None:
+    html = render_html(make_event())
+    assert html.count("data:image/png;base64,") == 2
