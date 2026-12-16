@@ -44,6 +44,7 @@ class PublishSettings(BaseSettings):
     linkedin_from: date | None = None
     linkedin_link_url: str | None = None
     linkedin_version: str = Field(default="202611", pattern=r"^\d{6}$")
+    notify_repository: str | None = Field(default=None, pattern=r"^[\w.-]+/[\w.-]+$")
 
     @field_validator(
         "portfolio_app_client_id",
@@ -69,7 +70,13 @@ class PublishSettings(BaseSettings):
     def blank_linkedin_setting_means_not_set(cls, value: object) -> object:
         return None if value == "" else value
 
-    @field_validator("database_url", "portfolio_token", "portfolio_repository", mode="before")
+    @field_validator(
+        "database_url",
+        "portfolio_token",
+        "portfolio_repository",
+        "notify_repository",
+        mode="before",
+    )
     @classmethod
     def blank_means_not_set(cls, value: object) -> object:
         return None if value == "" else value
