@@ -31,7 +31,10 @@ def analysis(**overrides: Any) -> dict[str, Any]:
         "time_complexity": claim("O(n^2)", [4, 7], "Two nested loops over the array."),
         "space_complexity": claim("O(1)", [10, 14], "Only the loop indices and the result array."),
         "techniques": ["brute-force", "array"],
-        "caption": "Two Sum by checking every pair: simple, quadratic time, constant extra space.",
+        "caption": (
+            "I solved Two Sum by checking every pair of numbers. It runs in quadratic time with "
+            "constant extra space. Would you reach for a hash map instead?"
+        ),
         "confidence": "high",
         "concerns": [],
     }

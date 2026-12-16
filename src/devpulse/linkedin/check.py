@@ -59,12 +59,13 @@ def run_check(
     say(f"uploaded {images} test image(s)")
     audience = "everyone" if public else "your connections"
     post = client.create_post(
-        escape_text(TEST_TEXT),
+        f"{escape_text(TEST_TEXT)}\n\n{{hashtag|\\#|LeetCode}}",
         uploaded,
         visibility="PUBLIC" if public else "CONNECTIONS",
     )
     say(f"created a test post visible to {audience}. Open LinkedIn and check that it reads:")
     say(TEST_TEXT)
+    say("A hashtag follows it, which should show as a link: #LeetCode")
     if post is None:
         say("LinkedIn gave no post id, so delete the test post by hand")
         return True

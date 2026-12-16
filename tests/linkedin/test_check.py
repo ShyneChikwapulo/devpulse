@@ -124,7 +124,7 @@ def test_the_test_post_is_made_for_connections_shown_and_then_deleted() -> None:
     ]
     body = run.bodies[0]
     assert body["visibility"] == "CONNECTIONS"
-    assert body["commentary"] == escape_text(TEST_TEXT)
+    assert body["commentary"] == escape_text(TEST_TEXT) + "\n\n{hashtag|\\#|LeetCode}"
     assert TEST_TEXT in run.said
 
 

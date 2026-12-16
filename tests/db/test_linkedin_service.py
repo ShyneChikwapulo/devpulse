@@ -94,7 +94,9 @@ def test_a_merged_post_is_posted_with_its_caption_its_cards_and_the_link(
     caption = " ".join(AnalysisResult.model_validate(analysis()).caption.split())
     assert escape_text(caption) in text
     assert LINK in text
-    assert text.startswith("LeetCode 1: Two Sum \\(")
+    assert text.startswith(escape_text(caption))
+    assert "LeetCode 1: Two Sum \\(" in text
+    assert text.endswith("{hashtag|\\#|CodingInterview}")
     assert text.count("(") == text.count("\\(")
     assert len(images) == len(api.uploads) == len(rasterizer.calls)
     assert images[0].alt.startswith("Code card 1 of ")

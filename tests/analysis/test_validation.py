@@ -72,16 +72,46 @@ def test_a_short_approach_is_flagged() -> None:
 
 @pytest.mark.parametrize(
     "caption",
-    ["I solved this by brute force.", "My approach checks every pair.", "This helped me a lot."],
+    [
+        "Two Sum checks every pair. Would a hash map be faster here?",
+        "Two nested loops over i and j check every pair. Would a hash map be faster here?",
+    ],
 )
-def test_a_first_person_caption_is_flagged(caption: str) -> None:
+def test_a_caption_that_is_not_in_first_person_is_flagged(caption: str) -> None:
     _, reasons = review(caption=caption)
-    assert any("first person" in reason for reason in reasons)
+    assert any("not in first person" in reason for reason in reasons)
 
 
-def test_a_neutral_caption_that_mentions_the_variables_i_and_j_is_fine() -> None:
-    _, reasons = review(caption="Two nested loops over i and j check every pair of values.")
+@pytest.mark.parametrize(
+    "caption",
+    [
+        "I solved Two Sum by brute force. Would a hash map be faster here?",
+        "My solution checks every pair of values. What would you change?",
+    ],
+)
+def test_a_first_person_caption_with_a_hook_and_a_question_passes(caption: str) -> None:
+    _, reasons = review(caption=caption)
     assert reasons == ()
+
+
+def test_a_caption_without_a_question_is_flagged() -> None:
+    _, reasons = review(caption="I solved Two Sum by checking every pair of values.")
+    assert any("does not end with a question" in reason for reason in reasons)
+
+
+def test_a_hook_over_120_characters_is_flagged() -> None:
+    hook = "I solved Two Sum by checking " + "every single pair of values " * 5 + "one by one."
+    _, reasons = review(caption=f"{hook} Would a hash map be faster here?")
+    assert any("first sentence" in reason and "over 120" in reason for reason in reasons)
+
+
+@pytest.mark.parametrize(
+    "phrase",
+    ["I struggled with this one.", "It took me hours.", "I finally got it.", "I learned a lot."],
+)
+def test_a_caption_that_claims_experience_is_flagged(phrase: str) -> None:
+    _, reasons = review(caption=f"I solved Two Sum. {phrase} Would a hash map be faster here?")
+    assert any("claims experience" in reason for reason in reasons)
 
 
 def test_an_empty_or_overlong_caption_is_flagged() -> None:
@@ -127,7 +157,7 @@ def test_an_unreadable_second_opinion_is_reported_but_an_unreadable_first_is_not
 def test_the_real_corrupted_answer_from_gemini_is_caught() -> None:
     result = AnalysisResult.model_validate(live_palindrome_analysis())
     reviewed = review_analysis(result, normalise_code(palindrome_code()))
-    assert len(reviewed.reasons) == 2
+    assert len([reason for reason in reviewed.reasons if "caption" not in reason]) == 2
     assert any("stray whitespace" in reason for reason in reviewed.reasons)
     assert any("dynamic-programming" in reason for reason in reviewed.reasons)
     assert reviewed.result.approach.startswith("dynamic-programming checks")
