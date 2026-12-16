@@ -66,20 +66,64 @@ def _cost(big_o: str) -> str:
     return _line(big_o.replace("`", "")) or "unknown"
 
 
+_LANGUAGE_TAGS = {"C#": "CSharp", "C++": "Cpp", "F#": "FSharp"}
+_TECHNIQUE_TAGS = {"bfs": "BFS", "dfs": "DFS"}
+MAX_TECHNIQUE_TAGS = 2
+
+
+def _camel(name: str) -> str:
+    words: list[str] = []
+    word = ""
+    for char in name + " ":
+        if char.isascii() and char.isalnum():
+            word += char
+        elif word:
+            words.append(word[0].upper() + word[1:])
+            word = ""
+    return "".join(words)
+
+
+def hashtag_names(language: str, techniques: list[str]) -> list[str]:
+    """LeetCode, the language, up to two techniques and CodingInterview, without repeats."""
+    names = ["LeetCode"]
+    seen = {"leetcode", "codinginterview"}
+    candidates = [_LANGUAGE_TAGS.get(language) or _camel(language)]
+    candidates += [_TECHNIQUE_TAGS.get(item) or _camel(item) for item in techniques]
+    chosen = 0
+    for index, tag in enumerate(candidates):
+        is_technique = index > 0
+        if not tag or tag.lower() in seen:
+            continue
+        if is_technique and chosen == MAX_TECHNIQUE_TAGS:
+            break
+        seen.add(tag.lower())
+        names.append(tag)
+        if is_technique:
+            chosen += 1
+    names.append("CodingInterview")
+    return names
+
+
+def hashtag_line(language: str, techniques: list[str]) -> str:
+    """The hashtags as LinkedIn hashtag templates, which must not be escaped."""
+    return " ".join(f"{{hashtag|\\#|{name}}}" for name in hashtag_names(language, techniques))
+
+
 def build_text(event: SolutionEvent, result: AnalysisResult, link_url: str | None) -> str:
-    """The text of the post: heading, costs, caption and an optional link, escaped for LinkedIn."""
+    """The text of the post: caption, heading, costs, an optional link and hashtags."""
     problem = event.problem
     language = language_name(event.submission.language)
     lines = [
+        _line(result.caption),
+        "",
         f"LeetCode {problem.number}: {_line(problem.title)} ({language})",
         f"Time {_cost(result.time_complexity.big_o)} \u00b7 "
         f"Space {_cost(result.space_complexity.big_o)}",
-        "",
-        _line(result.caption),
     ]
     if link_url:
         lines += ["", link_url]
     text = escape_text("\n".join(lines))
+    text = f"{text}\n\n{hashtag_line(language, result.techniques)}"
     if len(text.encode("utf-16-le")) // 2 > MAX_TEXT_UNITS:
         raise Refused(
             f"the post text is longer than the {MAX_TEXT_UNITS} characters LinkedIn allows"
