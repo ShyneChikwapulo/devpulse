@@ -49,6 +49,7 @@ def run_tick(
     now: datetime,
     poll: Callable[[datetime], tuple[str, ...]] | None = None,
     linkedin: Callable[[datetime], tuple[str, ...]] | None = None,
+    notify: Callable[[datetime], tuple[str, ...]] | None = None,
 ) -> tuple[str, ...]:
     """Do everything that is due, once. It keeps no state, so any scheduler can call it.
 
@@ -139,12 +140,17 @@ def run_tick(
         if linkedin is not None:
             lines.extend(linkedin(now))
 
+    def notify_stage() -> None:
+        if notify is not None:
+            lines.extend(notify(now))
+
     stage("polling for new solutions", poll_stage)
     if config.queue_analysis:
         stage("queueing analysis", queue)
     stage("processing jobs", jobs)
     if config.auto_approve:
         stage("approving posts", approve)
+    stage("notifying about posts to review", notify_stage)
     stage("syncing pull requests", sync)
     stage("publishing", publish)
     stage("posting to LinkedIn", linkedin_stage)
