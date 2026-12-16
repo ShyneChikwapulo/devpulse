@@ -148,7 +148,12 @@ def test_an_edit_is_stored_as_a_new_human_analysis_and_keeps_the_history(
     sessions: Sessions,
 ) -> None:
     post_id = analysed_post(sessions)
-    warnings = call(sessions, service.edit, post_id, human_result(caption="Checks every pair."))
+    warnings = call(
+        sessions,
+        service.edit,
+        post_id,
+        human_result(caption="I check every pair. Would a hash map help?"),
+    )
     assert warnings == []
     rows = analysis_rows(sessions)
     assert [(row.provider, row.model) for row in rows] == [
@@ -159,14 +164,14 @@ def test_an_edit_is_stored_as_a_new_human_analysis_and_keeps_the_history(
     assert detail.analysis is not None
     assert detail.analysis.provider == "human"
     assert detail.analysis.result is not None
-    assert detail.analysis.result.caption == "Checks every pair."
+    assert detail.analysis.result.caption == "I check every pair. Would a hash map help?"
     assert get_post(sessions, post_id).status == PostStatus.READY
 
 
 def test_an_edit_is_not_blocked_by_the_rules_but_reports_them(sessions: Sessions) -> None:
     post_id = analysed_post(sessions)
     warnings = call(sessions, service.edit, post_id, human_result(caption="I solved this myself."))
-    assert any("first person" in warning for warning in warnings)
+    assert any("does not end with a question" in warning for warning in warnings)
     assert get_post(sessions, post_id).status == PostStatus.READY
 
 

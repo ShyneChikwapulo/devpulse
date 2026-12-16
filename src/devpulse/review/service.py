@@ -194,7 +194,7 @@ def edit(session: Session, owner_id: str, post_id: int, result: AnalysisResult) 
     """Store a human version of the analysis as a new row and make the post ready again.
 
     The rules are checked for information only: they return warnings and never block, because
-    a person may want something the rules do not allow, such as a caption in first person. The
+    a person may want something the rules do not allow, such as a caption without a question. The
     earlier analyses are kept as history, and the publisher uses the newest one.
     """
     post = _locked_post(session, owner_id, post_id)

@@ -10,12 +10,19 @@ from devpulse.analysis.schema import (
 )
 
 MAX_CAPTION_CHARS = 280
+MAX_HOOK_CHARS = 120
 MIN_APPROACH_CHARS = 40
 
 _KNOWN = frozenset(TECHNIQUES)
 _HYPHENATED = tuple(name for name in TECHNIQUES if "-" in name)
 _I_FORMS = re.compile(r"\bI(?:'m|'ve|'ll|'d)?\b")
 _MY_FORMS = re.compile(r"\b(?:me|my|mine)\b", re.IGNORECASE)
+_SENTENCE_END = re.compile(r"(?<=[.?])\s")
+_EXPERIENCE = re.compile(
+    r"\b(?:struggl\w*|hours?|minutes?|finally|spent|stuck|proud|excited|enjoy\w*|"
+    r"learn(?:ed|t)|realis\w*|realiz\w*)\b|\btook me\b",
+    re.IGNORECASE,
+)
 
 
 @dataclass(frozen=True)
@@ -57,6 +64,25 @@ def _clean_techniques(raw: list[str]) -> list[str]:
     return cleaned[:MAX_TECHNIQUES]
 
 
+def _check_voice(caption: str) -> list[str]:
+    problems: list[str] = []
+    if not (_I_FORMS.search(caption) or _MY_FORMS.search(caption)):
+        problems.append("the caption is not in first person")
+    hook = _SENTENCE_END.split(caption, maxsplit=1)[0]
+    if len(hook) > MAX_HOOK_CHARS:
+        problems.append(
+            f"the caption's first sentence is {len(hook)} characters, over {MAX_HOOK_CHARS}"
+        )
+    if not caption.endswith("?"):
+        problems.append("the caption does not end with a question")
+    claimed = _EXPERIENCE.search(caption)
+    if claimed:
+        problems.append(
+            f"the caption claims experience ({claimed.group(0)!r}), which the code cannot show"
+        )
+    return problems
+
+
 def review_analysis(result: AnalysisResult, code: str) -> Review:
     """Check a model's analysis against the code with fixed rules and return the cleaned result.
 
@@ -92,8 +118,8 @@ def review_analysis(result: AnalysisResult, code: str) -> Review:
         reasons.append("the caption is empty")
     elif len(caption) > MAX_CAPTION_CHARS:
         reasons.append(f"the caption is {len(caption)} characters, over {MAX_CAPTION_CHARS}")
-    if _I_FORMS.search(caption) or _MY_FORMS.search(caption):
-        reasons.append("the caption is in first person, so it may claim experience you never had")
+    if caption:
+        reasons += _check_voice(caption)
     if result.confidence == "low":
         reasons.append("the model reported low confidence")
     reasons += [

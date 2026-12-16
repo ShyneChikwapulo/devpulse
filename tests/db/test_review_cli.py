@@ -137,7 +137,7 @@ def test_editing_the_caption_warns_about_the_rules_and_keeps_the_rest(
     assert run("edit", str(post_id), "--caption", "I solved this myself.") == 0
     out = capsys.readouterr().out
     assert f"post {post_id} edited and ready for approval" in out
-    assert "warning: the caption is in first person" in out
+    assert "warning: the caption does not end with a question" in out
     row = analysis_rows(sessions)[-1]
     assert row.provider == "human"
     assert row.result is not None
