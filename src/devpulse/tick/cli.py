@@ -19,6 +19,8 @@ from devpulse.jobs.run import build_worker
 from devpulse.jobs.settings import WorkerSettings
 from devpulse.linkedin.config import LinkedInConfigError, build_linkedin
 from devpulse.linkedin.service import run_linkedin, token_check
+from devpulse.notify.issues import IssueNotifier
+from devpulse.notify.service import notify_reviews
 from devpulse.poll.history import GitHubHistory
 from devpulse.poll.runner import poll_repository
 from devpulse.publish.auth import AuthConfigError, build_token_source
@@ -47,6 +49,7 @@ def main(
     http_client: httpx.Client | None = None,
     history_client: httpx.Client | None = None,
     linkedin_http_client: httpx.Client | None = None,
+    notify_http_client: httpx.Client | None = None,
     now: datetime | None = None,
 ) -> int:
     parser = argparse.ArgumentParser(prog="devpulse.tick", description="Run DevPulse hands-off.")
@@ -170,6 +173,26 @@ def main(
 
         linkedin = post_to_linkedin
 
+    notify: Callable[[datetime], tuple[str, ...]] | None = None
+    notify_token = worker_settings.github_token
+    if publish_settings.notify_repository and notify_token is not None:
+        notify_repository = publish_settings.notify_repository
+        notifier = IssueNotifier(
+            notify_repository, notify_token.get_secret_value(), client=notify_http_client
+        )
+
+        def tell_about_reviews(moment: datetime) -> tuple[str, ...]:
+            return notify_reviews(
+                sessions, notifier, config.owner_id, mention=notify_repository.split("/")[0]
+            )
+
+        notify = tell_about_reviews
+    elif publish_settings.notify_repository:
+        logger.warning(
+            "DEVPULSE_NOTIFY_REPOSITORY is set but there is no GitHub token, "
+            "so no review issues are opened"
+        )
+
     def tick() -> tuple[str, ...]:
         return run_tick(
             worker,
@@ -179,6 +202,7 @@ def main(
             rasterizer=used_rasterizer,
             poll=poll,
             linkedin=linkedin,
+            notify=notify,
             now=now or datetime.now(zone),
         )
 

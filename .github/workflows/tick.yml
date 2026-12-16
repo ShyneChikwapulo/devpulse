@@ -18,6 +18,9 @@ jobs:
   tick:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    permissions:
+      contents: read
+      issues: write
     env:
       DEVPULSE_OWNER_ID: local
       DEVPULSE_GITHUB_REPOSITORY: ShyneChikwapulo/leetcode-solutions
@@ -51,6 +54,7 @@ jobs:
           DEVPULSE_PORTFOLIO_APP_PRIVATE_KEY: ${{ secrets.DEVPULSE_PORTFOLIO_APP_PRIVATE_KEY }}
           DEVPULSE_PORTFOLIO_REPOSITORY: ${{ secrets.DEVPULSE_PORTFOLIO_REPOSITORY }}
           DEVPULSE_GITHUB_TOKEN: ${{ github.token }}
+          DEVPULSE_NOTIFY_REPOSITORY: ${{ github.repository }}
           DEVPULSE_LINKEDIN_ACCESS_TOKEN: ${{ secrets.DEVPULSE_LINKEDIN_ACCESS_TOKEN }}
           DEVPULSE_LINKEDIN_MEMBER_ID: ${{ secrets.DEVPULSE_LINKEDIN_MEMBER_ID }}
           DEVPULSE_LINKEDIN_TOKEN_EXPIRES: ${{ vars.DEVPULSE_LINKEDIN_TOKEN_EXPIRES }}
