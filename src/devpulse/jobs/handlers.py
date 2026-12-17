@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from devpulse.db.models import Post, WebhookDelivery
 from devpulse.ingestion.github.push import InvalidPush, parse_push
 from devpulse.ingestion.leethub.builder import RepositoryReader, events_from_changes
-from devpulse.jobs.kinds import ANALYSE_POST
+from devpulse.jobs.kinds import ANALYSE_MAX_ATTEMPTS, ANALYSE_POST
 from devpulse.jobs.queue import ClaimedJob, enqueue
 from devpulse.jobs.worker import PermanentJobError
 from devpulse.posts.store import RecordOutcome, record_solution
@@ -95,4 +95,5 @@ class DeliveryProcessor:
             kind=ANALYSE_POST,
             payload={"post_id": post_id, "revision": revision},
             dedupe_key=f"{post_id}:{revision}",
+            max_attempts=ANALYSE_MAX_ATTEMPTS,
         )

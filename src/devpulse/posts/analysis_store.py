@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 from devpulse.analysis.service import AnalysisOutcome, Verdict
 from devpulse.core.events import SolutionEvent
 from devpulse.db.models import Analysis, Job, JobStatus, Post, PostStatus
-from devpulse.jobs.kinds import ANALYSE_POST
+from devpulse.jobs.kinds import ANALYSE_MAX_ATTEMPTS, ANALYSE_POST
 from devpulse.jobs.queue import enqueue
 
 
@@ -119,6 +119,7 @@ def queue_pending_analyses(
             owner_id=owner_id,
             kind=ANALYSE_POST,
             payload={"post_id": post.id, "revision": post.revision},
+            max_attempts=ANALYSE_MAX_ATTEMPTS,
         )
         queued += 1
     return queued
