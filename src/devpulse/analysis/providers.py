@@ -15,6 +15,7 @@ class ProviderReply:
     model: str
     input_tokens: int | None = None
     output_tokens: int | None = None
+    fallback: bool = False
 
 
 class ProviderError(Exception):
