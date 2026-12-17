@@ -51,6 +51,21 @@ workflow_dispatch at about 12 and 42 minutes past:
 
     gh run list --workflow tick.yml --limit 6 --json event,conclusion,createdAt
 
+## Keeping the schedule alive
+
+GitHub disables scheduled workflows in a public repository after 60 days without repository
+activity. It does not say what counts as activity, or whether a disabled workflow can still be
+started by hand, so the outside trigger cannot be relied on to prevent it.
+
+A second job at cron-job.org sends a PUT request once a month, on the 1st at 03:00, to
+https://api.github.com/repos/ShyneChikwapulo/devpulse/actions/workflows/tick.yml/enable
+with the same headers as the dispatch job and an empty body. Enabling a workflow that is already
+active changes nothing, and it is the documented way to turn on one that GitHub disabled. Test run
+at cron-job.org answers 204 No Content.
+
+When the devpulse-trigger token is renewed, change it in every job at cron-job.org that uses it,
+this one included.
+
 ## Fallback provider
 
 When the main analysis provider is rate limited or unavailable, the analysis can be asked of a
@@ -148,8 +163,9 @@ To pause it: gh workflow disable tick.yml. To resume: gh workflow enable tick.ym
   read and write on this repository, put it in the job's Authorization header and enable the
   job again.
 - The schedule stopped. GitHub disables scheduled workflows in a public repository after 60 days
-  without activity. Re-enable it with gh workflow enable tick.yml, and push something now and
-  then.
+  without activity. The monthly keep-alive job at cron-job.org should prevent that. If it did
+  not, check that the job still runs and sends no failure email, then re-enable the workflow
+  with gh workflow enable tick.yml.
 - A post was turned down in the pull request. Close the pull request. The post goes back to
   ready and is not proposed again until it is approved by hand.
 
