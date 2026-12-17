@@ -61,6 +61,9 @@ day. Every post that the fallback analysed needs review and is never approved au
 rejected request, such as bad credentials, does not fall back. Without these settings nothing
 changes.
 
+The tick workflow sets the fallback to cloudflare and passes the account id and token from
+the Actions secrets DEVPULSE_CLOUDFLARE_ACCOUNT_ID and DEVPULSE_CLOUDFLARE_API_TOKEN.
+
 ## Review notifications
 
 When a post needs a human look, for example because its caption broke a rule, the tick opens an
