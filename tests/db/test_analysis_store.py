@@ -3,7 +3,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from devpulse.analysis.service import AnalysisOutcome, Verdict
 from devpulse.core.events import SolutionEvent
 from devpulse.db.models import JobStatus, PostStatus
-from devpulse.jobs.kinds import ANALYSE_POST
+from devpulse.jobs.kinds import ANALYSE_MAX_ATTEMPTS, ANALYSE_POST
 from devpulse.posts.analysis_store import (
     begin_analysis,
     finish_analysis,
@@ -169,6 +169,7 @@ def test_only_received_posts_are_queued_and_only_once(sessions: Sessions) -> Non
     assert queue(sessions) == 1
     (job,) = all_jobs(sessions)
     assert job.kind == ANALYSE_POST
+    assert job.max_attempts == ANALYSE_MAX_ATTEMPTS
     assert job.payload == {"post_id": received, "revision": 1}
     assert job.owner_id == "owner-1"
     assert queue(sessions) == 0
