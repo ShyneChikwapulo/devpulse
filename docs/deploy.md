@@ -51,6 +51,16 @@ workflow_dispatch at about 12 and 42 minutes past:
 
     gh run list --workflow tick.yml --limit 6 --json event,conclusion,createdAt
 
+## Fallback provider
+
+When the main analysis provider is rate limited or unavailable, the analysis can be asked of a
+second provider instead of waiting. Set DEVPULSE_FALLBACK_PROVIDER to cloudflare, together with
+DEVPULSE_CLOUDFLARE_ACCOUNT_ID and DEVPULSE_CLOUDFLARE_API_TOKEN (a token limited to Workers AI).
+The model can be changed with DEVPULSE_CLOUDFLARE_MODEL. The free allowance is 10,000 neurons a
+day. Every post that the fallback analysed needs review and is never approved automatically. A
+rejected request, such as bad credentials, does not fall back. Without these settings nothing
+changes.
+
 ## Review notifications
 
 When a post needs a human look, for example because its caption broke a rule, the tick opens an

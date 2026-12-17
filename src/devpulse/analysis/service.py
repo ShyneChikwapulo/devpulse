@@ -113,6 +113,8 @@ def analyse_solution(
     reasons_list = list(review.reasons)
     if second_opinion:
         reasons_list += _second_opinion_reasons(provider, event, review.result, replies)
+    if any(reply.fallback for reply in replies):
+        reasons_list.append("the answer came from the fallback provider, so it needs a human look")
     verdict = Verdict.READY if not reasons_list else Verdict.NEEDS_REVIEW
     return _outcome(provider, replies, verdict, review.result, tuple(reasons_list))
 

@@ -11,7 +11,7 @@ import httpx
 from pydantic import ValidationError
 from sqlalchemy.engine import make_url
 
-from devpulse.analysis.factory import build_provider
+from devpulse.analysis.factory import build_analysis_provider
 from devpulse.analysis.providers import LLMProvider
 from devpulse.db.engine import create_db_engine, session_factory
 from devpulse.jobs.handlers import ReaderFactory
@@ -73,6 +73,7 @@ def main(
         hidden=[
             publish_settings.portfolio_repository or "",
             linkedin_token,
+            worker_settings.cloudflare_account_id or "",
             *database_names(worker_settings),
         ],
     )
@@ -83,10 +84,19 @@ def main(
             if worker_settings.gemini_api_key
             else None
         )
-        chosen = provider or build_provider(
+        cloudflare_token = (
+            worker_settings.cloudflare_api_token.get_secret_value()
+            if worker_settings.cloudflare_api_token
+            else None
+        )
+        chosen = provider or build_analysis_provider(
             worker_settings.analysis_provider,
+            worker_settings.fallback_provider,
             gemini_api_key=key,
             gemini_model=worker_settings.gemini_model,
+            cloudflare_account_id=worker_settings.cloudflare_account_id,
+            cloudflare_api_token=cloudflare_token,
+            cloudflare_model=worker_settings.cloudflare_model,
         )
         used_rasterizer = rasterizer or get_rasterizer(publish_settings.rasterizer)
     except ValueError as error:

@@ -11,7 +11,7 @@ from types import FrameType
 from pydantic import ValidationError
 from sqlalchemy.orm import Session, sessionmaker
 
-from devpulse.analysis.factory import build_provider
+from devpulse.analysis.factory import build_analysis_provider
 from devpulse.analysis.providers import LLMProvider
 from devpulse.db.engine import create_db_engine, session_factory
 from devpulse.db.models import JobStatus
@@ -77,8 +77,19 @@ def main(
         return 2
     try:
         key = settings.gemini_api_key.get_secret_value() if settings.gemini_api_key else None
-        chosen = provider or build_provider(
-            settings.analysis_provider, gemini_api_key=key, gemini_model=settings.gemini_model
+        cloudflare_token = (
+            settings.cloudflare_api_token.get_secret_value()
+            if settings.cloudflare_api_token
+            else None
+        )
+        chosen = provider or build_analysis_provider(
+            settings.analysis_provider,
+            settings.fallback_provider,
+            gemini_api_key=key,
+            gemini_model=settings.gemini_model,
+            cloudflare_account_id=settings.cloudflare_account_id,
+            cloudflare_api_token=cloudflare_token,
+            cloudflare_model=settings.cloudflare_model,
         )
     except ValueError as error:
         print(f"configuration error: {error}", file=sys.stderr)
