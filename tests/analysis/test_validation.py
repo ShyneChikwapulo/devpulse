@@ -185,3 +185,33 @@ def test_the_real_complexity_answers_for_palindrome_no_longer_disagree() -> None
     live = live_palindrome_analysis()
     first = make_claim(live["time_complexity"]["big_o"])
     assert compare_complexity("time", first, make_claim("O(log x)")) is None
+
+
+@pytest.mark.parametrize("start", [":", ",", "-", "."])
+def test_an_approach_that_starts_with_punctuation_is_flagged(start: str) -> None:
+    _, reasons = review(
+        approach=f"{start} Generally, it scans every pair of values and returns the first match."
+    )
+    assert any("starts with punctuation" in reason for reason in reasons)
+
+
+def test_an_approach_made_of_capitalised_words_is_flagged() -> None:
+    _, reasons = review(
+        approach="Generally Checks Every Pair Of Values And Returns The First Match Found Here"
+    )
+    assert any("mostly capitalised" in reason for reason in reasons)
+
+
+def test_a_few_proper_nouns_in_an_approach_are_not_flagged() -> None:
+    _, reasons = review(
+        approach=(
+            "It uses a Dictionary to map each value to its index, then looks up the Target "
+            "minus the current value."
+        )
+    )
+    assert reasons == ()
+
+
+def test_the_approach_name_may_be_in_title_case() -> None:
+    _, reasons = review(approach_name="Reversing The Integer With Modulo")
+    assert reasons == ()
