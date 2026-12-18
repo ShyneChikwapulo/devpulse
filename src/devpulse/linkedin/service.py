@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from devpulse.analysis.schema import AnalysisResult
 from devpulse.core.events import SolutionEvent
+from devpulse.core.note import owner_note
 from devpulse.db.models import DeliveryStatus, PublicationPost
 from devpulse.linkedin.client import (
     MAX_IMAGES,
@@ -120,6 +121,9 @@ def build_text(event: SolutionEvent, result: AnalysisResult, link_url: str | Non
         f"Time {_cost(result.time_complexity.big_o)} \u00b7 "
         f"Space {_cost(result.space_complexity.big_o)}",
     ]
+    note = owner_note(event.submission.code)
+    if note:
+        lines += ["", f"My note: {note}"]
     if link_url:
         lines += ["", link_url]
     text = escape_text("\n".join(lines))
