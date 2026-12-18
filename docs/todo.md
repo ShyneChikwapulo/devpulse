@@ -4,7 +4,6 @@
 
 - Keep improving the post card images. The lighter beige theme, the owner's name next to the
   profile photo and the signature character are done. Ideas still open:
-  - language icons
   - small motifs for the technique, such as a hash map or a sliding window
   - themes by difficulty
   - an option to leave comments out of the code

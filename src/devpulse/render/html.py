@@ -16,6 +16,7 @@ from devpulse.render.theme import REFERENCE, Theme
 _PACKAGE = Path(__file__).parent
 _FONT_DIR = _PACKAGE / "assets" / "fonts"
 _IMAGE_DIR = _PACKAGE / "assets" / "images"
+_ICON_DIR = _PACKAGE / "assets" / "icons"
 _ENVIRONMENT = Environment(
     loader=FileSystemLoader(_PACKAGE / "templates"),
     autoescape=True,
@@ -43,6 +44,9 @@ LANGUAGE_LABELS = {
 }
 
 
+LANGUAGE_ICONS = {"csharp": "csharp.svg", "python": "python.svg", "python3": "python.svg"}
+
+
 @dataclass(frozen=True)
 class Branding:
     name: str = "Shine Chikwapulo"
@@ -58,6 +62,18 @@ def _font_uri(file_name: str) -> str:
 def _image_uri(file_name: str) -> str:
     encoded = base64.b64encode((_IMAGE_DIR / file_name).read_bytes()).decode("ascii")
     return f"data:image/png;base64,{encoded}"
+
+
+@cache
+def _icon_uri(file_name: str) -> str:
+    encoded = base64.b64encode((_ICON_DIR / file_name).read_bytes()).decode("ascii")
+    return f"data:image/svg+xml;base64,{encoded}"
+
+
+def language_icon_uri(language: str) -> str | None:
+    """The logo of a language as a data address, or None when there is none for it."""
+    file_name = LANGUAGE_ICONS.get(language)
+    return _icon_uri(file_name) if file_name else None
 
 
 def title_font_px(title: str) -> int:
@@ -108,6 +124,7 @@ def render_cards(
                 language_label=LANGUAGE_LABELS.get(
                     event.submission.language, event.submission.language.title()
                 ),
+                icon_uri=language_icon_uri(event.submission.language),
                 page_label=f"{number}/{total}" if total > 1 else "",
                 lines=lines[start:end],
                 layout=plan.layout,
