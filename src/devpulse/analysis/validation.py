@@ -12,12 +12,16 @@ from devpulse.analysis.schema import (
 MAX_CAPTION_CHARS = 280
 MAX_HOOK_CHARS = 120
 MIN_APPROACH_CHARS = 40
+MIN_CAPITALISED_CHECK_WORDS = 6
+MAX_CAPITALISED_SHARE = 0.5
+LEADING_JUNK = frozenset(":;,.?)]}-*#>|")
 
 _KNOWN = frozenset(TECHNIQUES)
 _HYPHENATED = tuple(name for name in TECHNIQUES if "-" in name)
 _I_FORMS = re.compile(r"\bI(?:'m|'ve|'ll|'d)?\b")
 _MY_FORMS = re.compile(r"\b(?:me|my|mine)\b", re.IGNORECASE)
 _SENTENCE_END = re.compile(r"(?<=[.?])\s")
+_WORD = re.compile(r"[A-Za-z][A-Za-z'-]{2,}")
 _EXPERIENCE = re.compile(
     r"\b(?:struggl\w*|hours?|minutes?|finally|spent|stuck|proud|excited|enjoy\w*|"
     r"learn(?:ed|t)|realis\w*|realiz\w*)\b|\btook me\b",
@@ -83,6 +87,23 @@ def _check_voice(caption: str) -> list[str]:
     return problems
 
 
+def _check_approach_text(approach: str) -> list[str]:
+    text = approach.strip()
+    if not text:
+        return []
+    problems: list[str] = []
+    if text[0] in LEADING_JUNK:
+        problems.append("the approach text starts with punctuation, so it may be corrupted")
+    words = _WORD.findall(text)
+    if len(words) >= MIN_CAPITALISED_CHECK_WORDS:
+        capitalised = sum(1 for word in words if word[0].isupper())
+        if capitalised / len(words) > MAX_CAPITALISED_SHARE:
+            problems.append(
+                "the approach text is mostly capitalised words, so it may be badly written"
+            )
+    return problems
+
+
 def review_analysis(result: AnalysisResult, code: str) -> Review:
     """Check a model's analysis against the code with fixed rules and return the cleaned result.
 
@@ -98,6 +119,7 @@ def review_analysis(result: AnalysisResult, code: str) -> Review:
         reasons.append("none of the suggested techniques is recognised")
     if result.approach != result.approach.lstrip():
         reasons.append("the approach text starts with stray whitespace, so it may be corrupted")
+    reasons += _check_approach_text(result.approach)
     prose = " ".join(
         [
             result.approach,
