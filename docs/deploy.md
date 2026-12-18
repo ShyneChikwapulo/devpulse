@@ -191,3 +191,11 @@ file shows up in both. As a secret it is masked in the logs and is not in the fi
 run, on 2026-12-11, showed the name because it was written in the file at the time. The name
 remains in the history of the file, which is not worth rewriting, and the old run logs were
 deleted.
+
+
+## Counting what DevPulse has done
+
+Run the Stats workflow by hand from the Actions tab of the repository. It prints counts from the
+production database and a few figures about the repository, and it changes nothing. The log of a
+public repository is public, so only counts are printed, never titles. For the same figures from
+your own computer, set DEVPULSE_DATABASE_URL and run python -m devpulse.stats. See ADR 0030.
