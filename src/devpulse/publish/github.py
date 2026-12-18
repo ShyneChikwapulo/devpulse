@@ -1,4 +1,5 @@
 import base64
+import hashlib
 import re
 import secrets
 import time
@@ -22,6 +23,12 @@ MAX_MESSAGE_CHARS = 300
 MAX_READ_CHARS = 2000
 FILE_MODE = "100644"
 _REPOSITORY = re.compile(r"^[\w.-]+/[\w.-]+$")
+
+
+def git_blob_sha(content: bytes) -> str:
+    """The hash git gives a file, which GitHub reports for every file in a repository."""
+    header = b"blob %d\0" % len(content)
+    return hashlib.sha1(header + content, usedforsecurity=False).hexdigest()
 
 
 def _json(response: httpx.Response) -> Any:
@@ -209,6 +216,18 @@ class PortfolioRepository:
         if not isinstance(found, list):
             raise PublishUnavailable("GitHub returned an unexpected list of pull requests")
         return _pull_request(found[0]) if found else None
+
+    def file_sha(self, path: str, ref: str) -> str | None:
+        """The git hash of a file on a branch, or None when the file is not there."""
+        response = self._request("GET", self._path(f"/contents/{path}"), params={"ref": ref})
+        if response.status_code == 404:
+            return None
+        if response.status_code >= 400:
+            raise self._error_for(response)
+        data = _json(response)
+        if not isinstance(data, dict) or data.get("type") != "file":
+            raise PublishUnavailable("GitHub returned an unexpected answer for a file")
+        return _text(data, "sha")
 
     def get_pull_request(self, number: int) -> PullRequest:
         return _pull_request(_json(self._send("GET", self._path(f"/pulls/{number}"))))
