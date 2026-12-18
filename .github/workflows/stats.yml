@@ -1,0 +1,42 @@
+name: Stats
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+  pull-requests: read
+
+concurrency:
+  group: devpulse-stats
+  cancel-in-progress: false
+
+jobs:
+  stats:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      DEVPULSE_OWNER_ID: local
+      DEVPULSE_TIMEZONE: Africa/Johannesburg
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: true
+      - name: Install
+        run: uv sync --locked --no-dev
+      - name: Count what DevPulse has done
+        env:
+          DEVPULSE_DATABASE_URL: ${{ secrets.DEVPULSE_DATABASE_URL }}
+        run: uv run --no-sync python -m devpulse.stats
+      - name: Count the project
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          echo "merged pull requests: $(gh pr list --state merged --limit 1000 --json number --jq length)"
+          echo "tick runs by result:"
+          gh run list --workflow tick.yml --limit 1000 --json conclusion --jq 'group_by(.conclusion) | map("  \(.[0].conclusion // "running"): \(length)") | .[]'
+          echo "lines of source: $(git ls-files 'src/*.py' | xargs cat | wc -l)"
+          echo "lines of tests: $(git ls-files 'tests/*.py' | xargs cat | wc -l)"
