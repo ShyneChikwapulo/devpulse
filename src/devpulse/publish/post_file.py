@@ -6,6 +6,7 @@ from urllib.parse import quote
 
 from devpulse.analysis.schema import AnalysisResult
 from devpulse.core.events import SolutionEvent
+from devpulse.core.note import owner_note
 
 FEED_DIR = "src/content/feed"
 IMAGE_DIR = "public/feed"
@@ -146,8 +147,11 @@ def render_post(
         f"![Code, page {number} of {len(urls)}]({url})"
         for number, url in enumerate(urls[1:], start=2)
     ]
+    blocks.append(neutralise_html(result.caption.strip()))
+    note = owner_note(event.submission.code)
+    if note:
+        blocks.append(neutralise_html(f"**My note:** {note}"))
     blocks += [
-        neutralise_html(result.caption.strip()),
         neutralise_html(result.approach.strip()),
         f"**Time** {_code(result.time_complexity.big_o)} · "
         f"**Space** {_code(result.space_complexity.big_o)}",
