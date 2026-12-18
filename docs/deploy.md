@@ -51,6 +51,20 @@ workflow_dispatch at about 12 and 42 minutes past:
 
     gh run list --workflow tick.yml --limit 6 --json event,conclusion,createdAt
 
+## Refreshing the cards of published posts
+
+A post's cards are drawn once, when its pull request is opened. After a design change, the
+workflow Refresh cards (refresh-cards.yml) redraws the cards of the published posts and opens one
+pull request that replaces only those image files. Start it from the Actions tab, or with
+gh workflow run refresh-cards.yml -f dry_run=true. The default is a dry run, which prints how many
+cards differ and opens nothing. Run it again with dry_run=false to open the pull request, look at
+its deploy preview and merge it. The input post limits it to one post.
+
+It runs on the same kind of runner as the tick, so the cards are drawn the way the tick draws
+them. Cards that already match the portfolio are left alone, and a post is left out when the
+current design needs a different number of cards. The text of the posts is not touched, and
+neither is LinkedIn. The log shows post numbers and counts only.
+
 ## Keeping the schedule alive
 
 GitHub disables scheduled workflows in a public repository after 60 days without repository

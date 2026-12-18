@@ -117,10 +117,17 @@ settings and DEVPULSE_TIMEZONE must be set.
     uv run python -m devpulse.publish status
     uv run python -m devpulse.publish sync
     uv run python -m devpulse.publish abandon 1
+    uv run python -m devpulse.publish refresh --dry-run
+    uv run python -m devpulse.publish refresh --post 1
 
 publish opens one pull request for the approved posts, or finishes one that was interrupted.
 By default one is opened per day, and never more than three. Look at its deploy preview, then
 merge it on GitHub, and run sync so the posts are recorded as published.
+
+refresh redraws the cards of posts that are already published with the current design and
+opens one pull request that replaces only those image files. It needs the production database
+and the portfolio credentials, so in practice it runs from the Refresh cards workflow (see
+docs/deploy.md). Nothing needs recording after the merge.
 
 ## Running it hands-off
 
