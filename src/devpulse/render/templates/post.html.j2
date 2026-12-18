@@ -57,6 +57,9 @@ h1 {
   color: {{ theme.background }};
 }
 .chip.page { background: transparent; border: 2px solid {{ theme.ink }}; color: {{ theme.ink }}; padding: 4px 14px; }
+.chip.language { display: flex; align-items: center; gap: 10px; }
+.chip.language.has-icon { padding-left: 8px; }
+.icon { flex: none; width: 24px; height: 24px; padding: 2px; border-radius: 50%; background: {{ theme.background }}; }
 {% if difficulty %}.chip.difficulty { background: {{ difficulty_color }}; color: {{ theme.ink }}; }
 {% endif %}
 main { flex: 1; display: flex; align-items: center; justify-content: center; padding: 0 90px; }
@@ -114,7 +117,7 @@ footer { display: flex; align-items: center; gap: 20px; padding: 8px 90px 40px; 
 <div class="plate">
 <div class="eyebrow">LeetCode #{{ number }}</div>
 <h1>{{ title }}</h1>
-<div class="chips">{% if difficulty %}<span class="chip difficulty">{{ difficulty }}</span>{% endif %}<span class="chip">{{ language_label }}</span>{% if page_label %}<span class="chip page">{{ page_label }}</span>{% endif %}</div>
+<div class="chips">{% if difficulty %}<span class="chip difficulty">{{ difficulty }}</span>{% endif %}<span class="chip language{% if icon_uri %} has-icon{% endif %}">{% if icon_uri %}<img class="icon" src="{{ icon_uri }}" alt="">{% endif %}{{ language_label }}</span>{% if page_label %}<span class="chip page">{{ page_label }}</span>{% endif %}</div>
 </div>
 </header>
 <main>
@@ -136,7 +139,10 @@ Promise.all([
   document.fonts.load('400 20px "Fira Code"'),
   document.fonts.load('700 20px "Fira Code"'),
   document.querySelector('.character').decode(),
-  document.querySelector('.avatar').decode()
+  document.querySelector('.avatar').decode(),
+  Promise.all(Array.prototype.map.call(document.querySelectorAll('.icon'), function (image) {
+    return image.decode();
+  }))
 ]).then(function (results) {
   var root = document.documentElement;
   var loaded = results[0].length > 0 && results[1].length > 0;
