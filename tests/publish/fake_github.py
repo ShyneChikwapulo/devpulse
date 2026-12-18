@@ -184,4 +184,14 @@ class FakeGitHub:
                 return _missing()
             pull = self.pulls[index]
             return httpx.Response(200, json={**pull, "merged": pull["merged_at"] is not None})
+        if method == "GET" and (found := re.fullmatch(r"/contents/(.+)", rest)):
+            head = self.refs.get(request.url.params.get("ref", BASE))
+            if head is None:
+                return _missing()
+            blob = self.trees[self.commits[head]["tree"]].get(found.group(1))
+            if blob is None:
+                return _missing()
+            content = self.blobs[blob]
+            real = hashlib.sha1(b"blob %d\0" % len(content) + content).hexdigest()
+            return httpx.Response(200, json={"type": "file", "path": found.group(1), "sha": real})
         return _missing()

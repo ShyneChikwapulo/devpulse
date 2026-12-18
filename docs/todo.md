@@ -55,8 +55,8 @@
   and links only.
 - Optional: merge the pull request from DevPulse at a chosen time after the owner marks it
   ready, so a post goes live at the slot without being merged by hand.
-- An approved post that was already published stays approved and is skipped every time. It
-  needs updating a published post in place.
+- A published post whose solution was revised later is left as it is. Only its cards can be
+  redrawn, with the Refresh cards workflow. Its text and caption are not updated.
 
 ## Added when deployment was planned
 

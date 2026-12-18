@@ -13,6 +13,7 @@ from devpulse.publish.auth import AuthConfigError, build_token_source
 from devpulse.publish.bundle import build_bundle
 from devpulse.publish.errors import PublishError
 from devpulse.publish.github import PortfolioRepository
+from devpulse.publish.refresh import run_refresh
 from devpulse.publish.runner import run_publish, sync_publications
 from devpulse.publish.settings import MAX_POSTS_PER_PUBLICATION, PublishSettings
 from devpulse.publish.store import abandon_publication, list_publications
@@ -122,6 +123,31 @@ def _publish(
     return 0
 
 
+def _refresh(
+    settings: PublishSettings,
+    args: argparse.Namespace,
+    *,
+    rasterizer: Rasterizer | None,
+    http_client: httpx.Client | None,
+) -> int:
+    sessions = _sessions(settings)
+    repository = _repository(settings, http_client)
+    chosen = _rasterizer(settings, rasterizer)
+    report = run_refresh(
+        sessions,
+        repository,
+        chosen,
+        owner_id=settings.owner_id,
+        base_branch=settings.portfolio_base_branch,
+        zone=settings.zone(),
+        post_ids=set(args.posts) if args.posts else None,
+        dry_run=args.dry_run,
+    )
+    for line in report.lines:
+        print(line)
+    return 0
+
+
 def _sync(settings: PublishSettings, http_client: httpx.Client | None) -> int:
     sessions = _sessions(settings)
     repository = _repository(settings, http_client)
@@ -186,6 +212,11 @@ def main(
     publish = commands.add_parser("publish", help="open a pull request for the approved posts")
     publish.add_argument("--max-posts", type=int, help="most posts in one pull request")
     publish.add_argument("--force", action="store_true", help="allow one more than the daily limit")
+    refresh = commands.add_parser(
+        "refresh", help="redraw the cards of published posts with the current design"
+    )
+    refresh.add_argument("--post", type=int, action="append", dest="posts", help="only this post")
+    refresh.add_argument("--dry-run", action="store_true", help="show what would change only")
     commands.add_parser("sync", help="record merged and closed pull requests")
     commands.add_parser("status", help="list publications")
     abandon = commands.add_parser("abandon", help="give up a publication that never opened")
@@ -203,6 +234,8 @@ def main(
             return _check(settings, args, http_client)
         if args.command == "publish":
             return _publish(settings, args, now=now, rasterizer=rasterizer, http_client=http_client)
+        if args.command == "refresh":
+            return _refresh(settings, args, rasterizer=rasterizer, http_client=http_client)
         if args.command == "sync":
             return _sync(settings, http_client)
         if args.command == "status":

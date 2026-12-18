@@ -1,0 +1,52 @@
+name: Refresh cards
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Only show what would change and open nothing
+        type: boolean
+        default: true
+      post:
+        description: Only this post number, or leave empty for every published post
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: devpulse-tick
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      DEVPULSE_OWNER_ID: local
+      DEVPULSE_PORTFOLIO_BASE_BRANCH: main
+      DEVPULSE_TIMEZONE: Africa/Johannesburg
+      DEVPULSE_RASTERIZER: chrome
+      DEVPULSE_CHROME_NO_SANDBOX: "1"
+      DEVPULSE_HIDE_LINKS: "true"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: true
+      - name: Install
+        run: uv sync --locked --no-dev
+      - name: Refresh the cards
+        env:
+          DEVPULSE_DATABASE_URL: ${{ secrets.DEVPULSE_DATABASE_URL }}
+          DEVPULSE_PORTFOLIO_APP_CLIENT_ID: ${{ secrets.DEVPULSE_PORTFOLIO_APP_CLIENT_ID }}
+          DEVPULSE_PORTFOLIO_APP_PRIVATE_KEY: ${{ secrets.DEVPULSE_PORTFOLIO_APP_PRIVATE_KEY }}
+          DEVPULSE_PORTFOLIO_REPOSITORY: ${{ secrets.DEVPULSE_PORTFOLIO_REPOSITORY }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          POST_NUMBER: ${{ inputs.post }}
+        run: |
+          set -- refresh
+          if [ "$DRY_RUN" = "true" ]; then set -- "$@" --dry-run; fi
+          if [ -n "$POST_NUMBER" ]; then set -- "$@" --post "$POST_NUMBER"; fi
+          uv run --no-sync python -m devpulse.publish "$@"
