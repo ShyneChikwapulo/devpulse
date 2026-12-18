@@ -163,3 +163,12 @@ import command adds one existing folder when you want an older solution on the s
 - Open a pull request into main. CI must pass before it is merged with a merge commit.
 - Secrets never enter the repository. Local configuration lives in ignored .env files and
   gitleaks runs as a pre-commit hook.
+
+## Adding your own note to a post
+
+Put a comment on its own line in the solution that starts with note and a colon:
+
+    // note: tried a hash map first
+
+The comment may start with //, # or --. The text after the colon is added to the post as My
+note, on the portfolio after the caption and on LinkedIn after the costs. See ADR 0029.

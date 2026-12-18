@@ -42,7 +42,6 @@
 
 - Deployment: a GitHub App for the webhook and the solutions repository, a hosted server and
   database, and a scheduled call that wakes the server.
-- A place to add your own notes to a caption.
 - Topics that arrive after the solution commit.
 
 ## Added when the hands-off worker was built
